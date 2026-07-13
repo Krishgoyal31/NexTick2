@@ -1,0 +1,862 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>KRISH.OS - Digital Identity</title>
+
+    <!-- Tailwind CSS for styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- ES Module Shims for better browser compatibility with import maps -->
+    <script async src="https://unpkg.com/es-module-shims@1.8.0/dist/es-module-shims.js"></script>
+
+    <!-- Import Map to resolve bare modules (React, Three, R3F) in the browser -->
+    <script type="importmap">
+    {
+        "imports": {
+            "react": "https://esm.sh/react@18.2.0",
+            "react-dom/client": "https://esm.sh/react-dom@18.2.0/client",
+            "three": "https://esm.sh/three@0.160.0",
+            "@react-three/fiber": "https://esm.sh/@react-three/fiber@8.15.12?deps=react@18.2.0,react-dom@18.2.0,three@0.160.0",
+            "@react-three/drei": "https://esm.sh/@react-three/drei@9.96.1?deps=react@18.2.0,react-dom@18.2.0,three@0.160.0,@react-three/fiber@8.15.12",
+            "framer-motion": "https://esm.sh/framer-motion@11.0.3?deps=react@18.2.0,react-dom@18.2.0"
+        }
+    }
+    </script>
+
+    <!-- Babel Standalone to compile JSX in the browser -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+    <style>
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #030303;
+        }
+        #root {
+            width: 100%;
+            height: 100%;
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <!-- Application Code: Compiled by Babel and executed as an ES Module -->
+    <script type="text/babel" data-type="module">
+        import React, { useState, useEffect, useRef, useMemo, Suspense } from 'react';
+        import { createRoot } from 'react-dom/client';
+        import { Canvas, useFrame, useThree } from '@react-three/fiber';
+        import { Text, Float, Line, Sphere, MeshDistortMaterial, Stars, Trail, Instance, Instances } from '@react-three/drei';
+        import * as THREE from 'three';
+        import { motion, AnimatePresence } from 'framer-motion';
+
+        // --- GLOBAL STATE ---
+        const LAYERS = {
+          BOOT: -1,
+          IDENTITY: 0,
+          MEMORY: 1,
+          SYSTEMS: 2,
+          INTELLIGENCE: 3,
+          TRAJECTORY: 4,
+          CONNECTION: 5
+        };
+
+        // Complex noise and vertex displacement shader for the organic, thinking core.
+        const coreVertexShader = `
+          uniform float uTime;
+          uniform float uHover;
+          varying vec2 vUv;
+          varying vec3 vNormal;
+          varying vec3 vViewPosition;
+
+          // Classic 3D Simplex Noise by Stefan Gustavson
+          vec4 permute(vec4 x){return mod(((x*34.0)+1.0)*x, 289.0);}
+          vec4 taylorInvSqrt(vec4 r){return 1.79284291400159 - 0.85373472095314 * r;}
+          vec3 fade(vec3 t) {return t*t*t*(t*(t*6.0-15.0)+10.0);}
+
+          float cnoise(vec3 P){
+            vec3 Pi0 = floor(P); // Integer part for indexing
+            vec3 Pi1 = Pi0 + vec3(1.0); // Integer part + 1
+            Pi0 = mod(Pi0, 289.0);
+            Pi1 = mod(Pi1, 289.0);
+            vec3 Pf0 = fract(P); // Fractional part for interpolation
+            vec3 Pf1 = Pf0 - vec3(1.0); // Fractional part - 1.0
+            vec4 ix = vec4(Pi0.x, Pi1.x, Pi0.x, Pi1.x);
+            vec4 iy = vec4(Pi0.yy, Pi1.yy);
+            vec4 iz0 = Pi0.zzzz;
+            vec4 iz1 = Pi1.zzzz;
+            vec4 ixy = permute(permute(ix) + iy);
+            vec4 ixy0 = permute(ixy + iz0);
+            vec4 ixy1 = permute(ixy + iz1);
+            vec4 gx0 = ixy0 / 7.0;
+            vec4 gy0 = fract(floor(gx0) / 7.0) - 0.5;
+            gx0 = fract(gx0);
+            vec4 gz0 = vec4(0.5) - abs(gx0) - abs(gy0);
+            vec4 sz0 = step(gz0, vec4(0.0));
+            gx0 -= sz0 * (step(0.0, gx0) - 0.5);
+            gy0 -= sz0 * (step(0.0, gy0) - 0.5);
+            vec4 gx1 = ixy1 / 7.0;
+            vec4 gy1 = fract(floor(gx1) / 7.0) - 0.5;
+            gx1 = fract(gx1);
+            vec4 gz1 = vec4(0.5) - abs(gx1) - abs(gy1);
+            vec4 sz1 = step(gz1, vec4(0.0));
+            gx1 -= sz1 * (step(0.0, gx1) - 0.5);
+            gy1 -= sz1 * (step(0.0, gy1) - 0.5);
+            vec3 g000 = vec3(gx0.x,gy0.x,gz0.x);
+            vec3 g100 = vec3(gx0.y,gy0.y,gz0.y);
+            vec3 g010 = vec3(gx0.z,gy0.z,gz0.z);
+            vec3 g110 = vec3(gx0.w,gy0.w,gz0.w);
+            vec3 g001 = vec3(gx1.x,gy1.x,gz1.x);
+            vec3 g101 = vec3(gx1.y,gy1.y,gz1.y);
+            vec3 g011 = vec3(gx1.z,gy1.z,gz1.z);
+            vec3 g111 = vec3(gx1.w,gy1.w,gz1.w);
+            vec4 norm0 = taylorInvSqrt(vec4(dot(g000, g000), dot(g010, g010), dot(g100, g100), dot(g110, g110)));
+            g000 *= norm0.x;
+            g010 *= norm0.y;
+            g100 *= norm0.z;
+            g110 *= norm0.w;
+            vec4 norm1 = taylorInvSqrt(vec4(dot(g001, g001), dot(g011, g011), dot(g101, g101), dot(g111, g111)));
+            g001 *= norm1.x;
+            g011 *= norm1.y;
+            g101 *= norm1.z;
+            g111 *= norm1.w;
+            float n000 = dot(g000, Pf0);
+            float n100 = dot(g100, vec3(Pf1.x, Pf0.yz));
+            float n010 = dot(g010, vec3(Pf0.x, Pf1.y, Pf0.z));
+            float n110 = dot(g110, vec3(Pf1.xy, Pf0.z));
+            float n001 = dot(g001, vec3(Pf0.xy, Pf1.z));
+            float n101 = dot(g101, vec3(Pf1.x, Pf0.y, Pf1.z));
+            float n011 = dot(g011, vec3(Pf0.x, Pf1.yz));
+            float n111 = dot(g111, Pf1);
+            vec3 fade_xyz = fade(Pf0);
+            vec4 n_z = mix(vec4(n000, n100, n010, n110), vec4(n001, n101, n011, n111), fade_xyz.z);
+            vec2 n_yz = mix(n_z.xy, n_z.zw, fade_xyz.y);
+            float n_xyz = mix(n_yz.x, n_yz.y, fade_xyz.x);
+            return 2.2 * n_xyz;
+          }
+
+          void main() {
+            vUv = uv;
+            vNormal = normal;
+
+            // Deform geometry based on noise and time
+            float noise = cnoise(position * 1.5 + uTime * 0.2);
+            // Add extra agitation on hover
+            float agitation = mix(0.1, 0.5, uHover);
+            vec3 newPosition = position + normal * (noise * agitation);
+
+            vec4 mvPosition = modelViewMatrix * vec4(newPosition, 1.0);
+            vViewPosition = -mvPosition.xyz;
+            gl_Position = projectionMatrix * mvPosition;
+          }
+        `;
+
+        const coreFragmentShader = `
+          uniform float uTime;
+          uniform float uHover;
+          varying vec2 vUv;
+          varying vec3 vNormal;
+          varying vec3 vViewPosition;
+
+          void main() {
+            // Normalization
+            vec3 normal = normalize(vNormal);
+            vec3 viewDir = normalize(vViewPosition);
+
+            // Fresnel effect for edge glow (Dark spectral)
+            float fresnel = dot(viewDir, normal);
+            fresnel = clamp(1.0 - fresnel, 0.0, 1.0);
+            fresnel = pow(fresnel, 3.0);
+
+            // Base color: almost black
+            vec3 baseColor = vec3(0.01, 0.01, 0.015);
+
+            // Intelligence glow: Spectral cyan/blue appearing on edges and time pulses
+            vec3 glowColor = vec3(0.1, 0.4, 0.8) * mix(0.5, 1.5, uHover);
+            float pulse = (sin(uTime * 1.5) * 0.5 + 0.5) * 0.2;
+
+            vec3 finalColor = baseColor + (glowColor * fresnel * (0.5 + pulse));
+
+            // Add micro-noise for texture
+            float microNoise = fract(sin(dot(vUv.xy, vec2(12.9898,78.233))) * 43758.5453);
+            finalColor += vec3(microNoise * 0.02);
+
+            gl_FragColor = vec4(finalColor, 1.0);
+          }
+        `;
+
+        // The visual heart of KRISH.OS
+        const IntelligenceCore = ({ activeLayer, setCursorMode }) => {
+          const meshRef = useRef();
+          const materialRef = useRef();
+          const [hovered, setHovered] = useState(false);
+
+          const uniforms = useMemo(() => ({
+            uTime: { value: 0 },
+            uHover: { value: 0 }
+          }), []);
+
+          useFrame((state) => {
+            if (materialRef.current) {
+              materialRef.current.uniforms.uTime.value = state.clock.elapsedTime;
+              // Smooth interpolation for hover state
+              materialRef.current.uniforms.uHover.value = THREE.MathUtils.lerp(
+                materialRef.current.uniforms.uHover.value,
+                hovered ? 1 : 0,
+                0.05
+              );
+            }
+            if (meshRef.current) {
+              meshRef.current.rotation.y = state.clock.elapsedTime * 0.1;
+              meshRef.current.rotation.x = state.clock.elapsedTime * 0.05;
+
+              // Core scales down and moves away when traversing layers
+              const targetScale = activeLayer === LAYERS.IDENTITY ? 1.5 : 0.2;
+              const targetZ = activeLayer === LAYERS.IDENTITY ? 0 : -20;
+              const targetY = activeLayer === LAYERS.IDENTITY ? 0 : 5;
+
+              meshRef.current.scale.lerp(new THREE.Vector3(targetScale, targetScale, targetScale), 0.05);
+              meshRef.current.position.lerp(new THREE.Vector3(0, targetY, targetZ), 0.05);
+            }
+          });
+
+          return (
+            <mesh
+              ref={meshRef}
+              onPointerOver={() => { setHovered(true); setCursorMode('ENTER'); }}
+              onPointerOut={() => { setHovered(false); setCursorMode('DEFAULT'); }}
+              onClick={() => {
+                // Create a massive expansion effect on click before transition (simulated here via state)
+              }}
+            >
+              {/* High-res Icosahedron for complex noise displacement */}
+              <icosahedronGeometry args={[1, 64]} />
+              <shaderMaterial
+                ref={materialRef}
+                vertexShader={coreVertexShader}
+                fragmentShader={coreFragmentShader}
+                uniforms={uniforms}
+                wireframe={false}
+              />
+              {/* Inner structure */}
+              <mesh>
+                 <icosahedronGeometry args={[0.9, 2]} />
+                 <meshBasicMaterial color="#000000" wireframe opacity={0.2} transparent />
+              </mesh>
+            </mesh>
+          );
+        };
+
+        const LayerIdentity = ({ active }) => {
+          const groupRef = useRef();
+
+          useFrame((state) => {
+            if (groupRef.current) {
+              const targetZ = active ? 0 : 20; // Move behind camera if not active
+              // const targetOp = active ? 1 : 0;
+              groupRef.current.position.z = THREE.MathUtils.lerp(groupRef.current.position.z, targetZ, 0.05);
+            }
+          });
+
+          return (
+            <group ref={groupRef} visible={active}>
+              <Float speed={1} rotationIntensity={0.2} floatIntensity={0.5}>
+                <Text
+                  position={[0, 1.5, -5]}
+                  fontSize={0.8}
+                  color="#333333"
+                  anchorX="center"
+                  anchorY="middle"
+                  font="https://fonts.gstatic.com/s/inter/v12/UcCO3FwrK3iLTeHuS_fvQtMwCp50KnMw2boKoduKmMEVuLyeMZhrib2Bg-4.ttf"
+                  letterSpacing={-0.05}
+                >
+                  I DON'T WANT TO USE INTELLIGENCE.
+                </Text>
+              </Float>
+              <Float speed={1.5} rotationIntensity={0.1} floatIntensity={0.3}>
+                <Text
+                  position={[0, 0, -3]}
+                  fontSize={1.2}
+                  color="#F2F2F2"
+                  anchorX="center"
+                  anchorY="middle"
+                  font="https://fonts.gstatic.com/s/inter/v12/UcCO3FwrK3iLTeHuS_fvQtMwCp50KnMw2boKoduKmMEVuLyeMZhrib2Bg-4.ttf"
+                  letterSpacing={-0.02}
+                >
+                  I WANT TO BUILD IT.
+                </Text>
+              </Float>
+            </group>
+          );
+        };
+
+        const ProjectMemory = ({ position, type, active, setCursorMode, setFocusedProject, id }) => {
+          const ref = useRef();
+          const [hovered, setHovered] = useState(false);
+
+          useFrame((state) => {
+            if (ref.current) {
+              ref.current.rotation.y += 0.01;
+              ref.current.rotation.x += 0.005;
+
+              const targetScale = hovered ? 1.2 : 1;
+              ref.current.scale.lerp(new THREE.Vector3(targetScale, targetScale, targetScale), 0.1);
+            }
+          });
+
+          // Render different abstract objects based on project type
+          const renderGeometry = () => {
+            switch (type) {
+              case 'ROCKFALL': return <dodecahedronGeometry args={[1, 0]} />;
+              case 'VENOM': return <torusKnotGeometry args={[0.6, 0.2, 100, 16]} />;
+              case 'LSTM': return <octahedronGeometry args={[1, 1]} />;
+              case 'SICES': return <boxGeometry args={[1, 1, 1, 4, 4, 4]} />;
+              default: return <sphereGeometry args={[1, 16, 16]} />;
+            }
+          };
+
+          const getMaterialParams = () => {
+            switch(type) {
+              case 'ROCKFALL': return { color: '#222', wireframe: true, distort: 0 };
+              case 'VENOM': return { color: '#0a0a0a', metalness: 1, roughness: 0.2, distort: 0.4 };
+              default: return { color: '#333', wireframe: false, distort: 0.2 };
+            }
+          }
+
+          const mat = getMaterialParams();
+
+          return (
+            <group position={position}>
+              <mesh
+                ref={ref}
+                onPointerOver={(e) => { e.stopPropagation(); setHovered(true); setCursorMode('INSPECT'); }}
+                onPointerOut={(e) => { setHovered(false); setCursorMode('DEFAULT'); }}
+                onClick={(e) => { e.stopPropagation(); setFocusedProject(id); }}
+              >
+                {renderGeometry()}
+                {type === 'VENOM' ? (
+                   <MeshDistortMaterial color={mat.color} speed={2} distort={mat.distort} metalness={mat.metalness} roughness={mat.roughness} />
+                ) : (
+                   <meshStandardMaterial color={mat.color} wireframe={mat.wireframe} />
+                )}
+              </mesh>
+
+              {/* Telemetry particles around object */}
+              <Instances limit={20}>
+                <sphereGeometry args={[0.02]} />
+                <meshBasicMaterial color="#717171" />
+                {Array.from({ length: 20 }).map((_, i) => (
+                  <Instance
+                    key={i}
+                    position={[Math.random() * 3 - 1.5, Math.random() * 3 - 1.5, Math.random() * 3 - 1.5]}
+                  />
+                ))}
+              </Instances>
+            </group>
+          );
+        };
+
+        const LayerMemory = ({ active, setCursorMode, setFocusedProject }) => {
+          const groupRef = useRef();
+
+          useFrame(() => {
+            if(groupRef.current) {
+                const targetY = active ? 0 : -20;
+                groupRef.current.position.y = THREE.MathUtils.lerp(groupRef.current.position.y, targetY, 0.05);
+            }
+          })
+
+          return (
+            <group ref={groupRef} visible={active}>
+              <ProjectMemory id="rockfall" type="ROCKFALL" position={[-4, 0, -8]} active={active} setCursorMode={setCursorMode} setFocusedProject={setFocusedProject} />
+              <ProjectMemory id="venom" type="VENOM" position={[4, 2, -10]} active={active} setCursorMode={setCursorMode} setFocusedProject={setFocusedProject} />
+              <ProjectMemory id="lstm" type="LSTM" position={[-2, -3, -12]} active={active} setCursorMode={setCursorMode} setFocusedProject={setFocusedProject} />
+              <ProjectMemory id="sices" type="SICES" position={[3, -2, -6]} active={active} setCursorMode={setCursorMode} setFocusedProject={setFocusedProject} />
+
+              {/* Connecting grid lines */}
+              <gridHelper args={[40, 40, '#111', '#050505']} position={[0, -5, -10]} />
+            </group>
+          );
+        };
+
+        const LayerSystems = ({ active }) => {
+          const groupRef = useRef();
+
+          // Generating a pseudo force-directed layout
+          const nodes = useMemo(() => {
+            const pts = [];
+            for(let i=0; i<30; i++) {
+              pts.push(new THREE.Vector3(
+                (Math.random() - 0.5) * 15,
+                (Math.random() - 0.5) * 10,
+                (Math.random() - 0.5) * 10 - 5
+              ));
+            }
+            return pts;
+          }, []);
+
+          useFrame((state) => {
+             if(groupRef.current) {
+                 const targetY = active ? 0 : -30;
+                 groupRef.current.position.y = THREE.MathUtils.lerp(groupRef.current.position.y, targetY, 0.05);
+                 groupRef.current.rotation.y = state.clock.elapsedTime * 0.02;
+             }
+          });
+
+          return (
+            <group ref={groupRef} visible={active}>
+               {/* Nodes */}
+               <Instances limit={nodes.length}>
+                <sphereGeometry args={[0.05, 8, 8]} />
+                <meshBasicMaterial color="#F2F2F2" />
+                {nodes.map((pos, i) => <Instance key={i} position={pos} />)}
+              </Instances>
+              {/* Connections */}
+              {nodes.map((pos, i) => {
+                if(i > 0 && i % 3 === 0) {
+                  return <Line key={`line-${i}`} points={[pos, nodes[i-1]]} color="#222" lineWidth={1} />
+                }
+                return null;
+              })}
+            </group>
+          );
+        };
+
+        // Handles spatial movement based on simulated scroll
+        const CameraManager = ({ layerProgress }) => {
+          const { camera } = useThree();
+
+          useFrame(() => {
+            // Determine target based on active layer
+            let targetPos = new THREE.Vector3(0, 0, 5);
+            let targetRot = new THREE.Vector3(0, 0, 0);
+
+            if (layerProgress < 1) { // Boot/Identity
+               targetPos.set(0, 0, 5 - (layerProgress * 2));
+            } else if (layerProgress < 2) { // Memory
+               targetPos.set(0, 0, 5 - (layerProgress * 2));
+               targetRot.set(-0.1, 0, 0);
+            } else if (layerProgress < 3) { // Systems
+               targetPos.set(0, 2, -2);
+               targetRot.set(-0.2, 0, 0);
+            } else { // Intelligence / Trajectory / Connection
+               targetPos.set(0, layerProgress * 1.5, -layerProgress * 2);
+            }
+
+            camera.position.lerp(targetPos, 0.05);
+            // Simple rotation lerp (quaternions are better but Euler is okay for subtle moves here)
+            camera.rotation.x = THREE.MathUtils.lerp(camera.rotation.x, targetRot.x, 0.05);
+          });
+
+          return null;
+        };
+
+        const CustomCursor = ({ cursorMode }) => {
+          const [mousePosition, setMousePosition] = useState({ x: 0, y: 0 });
+          const [smoothPos, setSmoothPos] = useState({ x: 0, y: 0 });
+
+          useEffect(() => {
+            const handleMouseMove = (e) => {
+              setMousePosition({ x: e.clientX, y: e.clientY });
+            };
+            window.addEventListener('mousemove', handleMouseMove);
+            return () => window.removeEventListener('mousemove', handleMouseMove);
+          }, []);
+
+          // RAF for smooth cursor interpolation
+          useEffect(() => {
+            let animationFrameId;
+            const updateSmoothPos = () => {
+              setSmoothPos((prev) => ({
+                x: prev.x + (mousePosition.x - prev.x) * 0.2,
+                y: prev.y + (mousePosition.y - prev.y) * 0.2,
+              }));
+              animationFrameId = requestAnimationFrame(updateSmoothPos);
+            };
+            animationFrameId = requestAnimationFrame(updateSmoothPos);
+            return () => cancelAnimationFrame(animationFrameId);
+          }, [mousePosition]);
+
+          return (
+            <motion.div
+              className="fixed top-0 left-0 pointer-events-none z-[9999] flex items-center justify-center mix-blend-difference"
+              style={{
+                transform: `translate3d(${smoothPos.x}px, ${smoothPos.y}px, 0) translate(-50%, -50%)`,
+              }}
+            >
+              <div className={`
+                rounded-full border transition-all duration-300 ease-out flex items-center justify-center text-[8px] font-mono tracking-widest text-[#F2F2F2]
+                ${cursorMode === 'DEFAULT' ? 'w-2 h-2 bg-[#F2F2F2] border-transparent' : ''}
+                ${cursorMode === 'TARGET' ? 'w-8 h-8 border-[#F2F2F2] bg-transparent scale-150' : ''}
+                ${cursorMode === 'ENTER' ? 'w-16 h-16 border-dashed border-[#F2F2F2] bg-transparent' : ''}
+                ${cursorMode === 'INSPECT' ? 'w-20 h-20 border-dotted border-[#F2F2F2] bg-transparent' : ''}
+              `}>
+                {cursorMode !== 'DEFAULT' && cursorMode !== 'TARGET' && cursorMode}
+              </div>
+            </motion.div>
+          );
+        };
+
+        const BootSequence = ({ onComplete }) => {
+          const [stage, setStage] = useState(0);
+
+          useEffect(() => {
+            const timers = [
+              setTimeout(() => setStage(1), 800),
+              setTimeout(() => setStage(2), 1600),
+              setTimeout(() => setStage(3), 2200),
+              setTimeout(() => setStage(4), 2800),
+              setTimeout(() => { setStage(5); setTimeout(onComplete, 1500); }, 3800),
+            ];
+            return () => timers.forEach(clearTimeout);
+          }, [onComplete]);
+
+          const msgs = [
+            "INITIALIZING DIGITAL IDENTITY...",
+            "Loading neural architecture",
+            "Mapping engineering systems",
+            "Restoring project memory",
+            "Connecting intelligence layers",
+            "IDENTITY FOUND.\nKRISH GOYAL."
+          ];
+
+          return (
+            <motion.div
+              className="absolute inset-0 z-50 bg-[#030303] flex flex-col items-center justify-center font-mono text-xs text-[#717171] uppercase tracking-widest"
+              initial={{ opacity: 1 }}
+              exit={{ opacity: 0, transition: { duration: 1.5, ease: "easeInOut" } }}
+            >
+               <div className="w-64 text-left space-y-2">
+                 {msgs.slice(0, stage + 1).map((msg, i) => (
+                   <motion.div
+                     key={i}
+                     initial={{ opacity: 0, y: 5 }}
+                     animate={{ opacity: 1, y: 0 }}
+                     className={i === msgs.length -1 ? "text-[#F2F2F2] mt-8 text-sm" : ""}
+                     style={{ whiteSpace: 'pre-line'}}
+                   >
+                     {msg}
+                   </motion.div>
+                 ))}
+                 {stage < 5 && <motion.div animate={{ opacity: [1, 0] }} transition={{ repeat: Infinity, duration: 0.8 }}>_</motion.div>}
+               </div>
+            </motion.div>
+          );
+        };
+
+        const HUDOverlay = ({ layer, setCursorMode, focusedProject, setFocusedProject }) => {
+
+          const identityData = {
+            LOCATION: "INDIA",
+            DOMAIN: "COMPUTER SCIENCE",
+            INTEREST: "MACHINE INTELLIGENCE",
+            STATE: "LEARNING / BUILDING",
+            AMBITION: "AI / ML ENGINEER",
+            CURIOSITY: "UNBOUNDED"
+          };
+
+          const projectData = {
+            rockfall: { title: "ROCKFALL AI", desc: "Designed a predictive geological risk system.", metric: "RISK INDEX", tech: "PYTHON / XGBOOST" },
+            venom: { title: "VENOM AI", desc: "Engineered a synthetic neural organism architecture.", metric: "INTELLIGENCE Q", tech: "TENSORFLOW / KERAS" },
+            lstm: { title: "LSTM FORECAST", desc: "Implemented time-series evolutionary ribbon prediction.", metric: "VARIANCE", tech: "PYTORCH / PANDAS" },
+            sices: { title: "SICES", desc: "Built Selective Iterative Code Editing System AST.", metric: "MUTATION RATE", tech: "LANGCHAIN / AST" }
+          };
+
+          return (
+            <div className="absolute inset-0 pointer-events-none z-10 flex flex-col justify-between p-8 md:p-12 font-mono uppercase selection:bg-[#F2F2F2] selection:text-[#030303]">
+              {/* Top Bar */}
+              <div className="flex justify-between text-[10px] text-[#717171] tracking-widest">
+                <div>KRISH.OS // BUILD: ACTIVE</div>
+                <div>SYS_TIME: {new Date().getTime().toString().slice(-6)}</div>
+              </div>
+
+              {/* Main Content Area based on Layer */}
+              <div className="flex-1 flex flex-col justify-center">
+                <AnimatePresence mode="wait">
+
+                  {/* LAYER 01: IDENTITY OVERLAY */}
+                  {layer === LAYERS.IDENTITY && (
+                    <motion.div
+                      key="identity"
+                      initial={{ opacity: 0, x: -20 }}
+                      animate={{ opacity: 1, x: 0 }}
+                      exit={{ opacity: 0, filter: "blur(10px)" }}
+                      className="mt-[30vh] max-w-sm pointer-events-auto"
+                    >
+                      <h1 className="text-4xl md:text-6xl font-sans tracking-tighter text-[#F2F2F2] font-semibold mb-2" style={{fontFamily: 'Inter, sans-serif'}}>
+                        KRISH GOYAL
+                      </h1>
+                      <div className="grid grid-cols-2 gap-x-8 gap-y-2 mt-12 text-[10px] tracking-widest">
+                        {Object.entries(identityData).map(([k, v]) => (
+                          <React.Fragment key={k}>
+                            <div className="text-[#555]">{k}</div>
+                            <div className="text-[#F2F2F2] text-right">{v}</div>
+                          </React.Fragment>
+                        ))}
+                      </div>
+                      <p className="mt-12 text-xs leading-relaxed text-[#888] normal-case tracking-normal">
+                        I build systems to understand how machines can think, predict, adapt, and create.
+                      </p>
+                    </motion.div>
+                  )}
+
+                  {/* LAYER 02: MEMORY OVERLAY */}
+                  {layer === LAYERS.MEMORY && (
+                    <motion.div key="memory" className="w-full h-full relative pointer-events-auto">
+                       <div className="absolute top-1/4 left-0 text-[#F2F2F2] text-[10px] tracking-[0.2em] opacity-50">
+                          COORD // LAYER 02_MEMORY
+                       </div>
+
+                       {/* Project Focus State */}
+                       <AnimatePresence>
+                         {focusedProject && (
+                           <motion.div
+                             initial={{ opacity: 0, scale: 0.95 }}
+                             animate={{ opacity: 1, scale: 1 }}
+                             exit={{ opacity: 0 }}
+                             className="absolute inset-0 bg-[#030303]/80 backdrop-blur-md flex items-center justify-center"
+                           >
+                              <div className="border border-[#333] bg-[#080808] p-8 max-w-md w-full relative">
+                                 <button
+                                   onClick={() => setFocusedProject(null)}
+                                   onPointerOver={() => setCursorMode('TARGET')}
+                                   onPointerOut={() => setCursorMode('DEFAULT')}
+                                   className="absolute top-4 right-4 text-xs text-[#555] hover:text-[#f2f2f2]"
+                                 >
+                                   [CLOSE]
+                                 </button>
+                                 <div className="text-[#555] mb-4 text-[10px]">MEMORY OBJECT LOCATED</div>
+                                 <h2 className="text-2xl text-[#F2F2F2] font-sans tracking-tight mb-2">
+                                   {projectData[focusedProject].title}
+                                 </h2>
+                                 <p className="text-xs text-[#888] normal-case mb-8 border-l border-[#333] pl-4">
+                                   {projectData[focusedProject].desc}
+                                 </p>
+
+                                 <div className="space-y-2 text-[10px]">
+                                   <div className="flex justify-between border-b border-[#111] pb-1">
+                                     <span className="text-[#555]">ARCHITECTURE</span>
+                                     <span className="text-[#F2F2F2]">{projectData[focusedProject].tech}</span>
+                                   </div>
+                                   <div className="flex justify-between border-b border-[#111] pb-1">
+                                     <span className="text-[#555]">TELEMETRY</span>
+                                     <span className="text-[#F2F2F2]">{projectData[focusedProject].metric}</span>
+                                   </div>
+                                 </div>
+
+                                 <div className="mt-8 flex gap-4">
+                                   <button className="text-[10px] border border-[#333] px-4 py-2 hover:bg-[#F2F2F2] hover:text-[#030303] transition-colors">
+                                     VIEW SYSTEM
+                                   </button>
+                                   <button className="text-[10px] text-[#555] hover:text-[#F2F2F2]">
+                                     INSPECT SOURCE
+                                   </button>
+                                 </div>
+                              </div>
+                           </motion.div>
+                         )}
+                       </AnimatePresence>
+                    </motion.div>
+                  )}
+
+                  {/* LAYER 03: SYSTEMS */}
+                  {layer === LAYERS.SYSTEMS && (
+                     <motion.div key="systems" initial={{opacity:0}} animate={{opacity:1}} exit={{opacity:0}} className="pointer-events-auto">
+                        <h2 className="text-[#555] text-xs tracking-[0.3em] mb-12">SYSTEM ARCHITECTURE</h2>
+                        <div className="space-y-8 max-w-sm">
+                           <div>
+                             <div className="text-[#F2F2F2] text-sm mb-2 border-b border-[#222] pb-1">MACHINE INTELLIGENCE</div>
+                             <div className="text-[#717171] text-[10px] grid grid-cols-2 gap-2">
+                               <span>TensorFlow</span><span>Keras</span><span>Scikit-learn</span><span>XGBoost</span>
+                             </div>
+                           </div>
+                           <div>
+                             <div className="text-[#F2F2F2] text-sm mb-2 border-b border-[#222] pb-1">SYSTEM ENGINEERING</div>
+                             <div className="text-[#717171] text-[10px] grid grid-cols-2 gap-2">
+                               <span>Python</span><span>C++</span><span>FastAPI</span><span>Docker</span>
+                             </div>
+                           </div>
+                        </div>
+                     </motion.div>
+                  )}
+
+                  {/* LAYER 06: CONNECTION */}
+                  {layer === LAYERS.CONNECTION && (
+                    <motion.div key="connection" initial={{opacity:0}} animate={{opacity:1}} className="flex flex-col items-center justify-center w-full h-full pointer-events-auto text-center">
+                       <div className="text-[10px] text-[#555] mb-8">THE SYSTEM IS STILL LEARNING.</div>
+                       <h1 className="text-3xl md:text-5xl font-sans tracking-tighter text-[#F2F2F2] mb-12" style={{fontFamily: 'Inter, sans-serif'}}>
+                         LET'S BUILD SOMETHING<br/>THAT DOESN'T EXIST YET.
+                       </h1>
+                       <div className="flex gap-12 text-[10px] tracking-widest text-[#717171]">
+                         <a href="#" className="hover:text-[#F2F2F2] transition-colors relative group" onPointerOver={()=>setCursorMode('TARGET')} onPointerOut={()=>setCursorMode('DEFAULT')}>
+                           EMAIL
+                           <span className="absolute -bottom-4 left-1/2 -translate-x-1/2 w-max opacity-0 group-hover:opacity-100 transition-opacity text-[8px] text-[#333]">OPEN COMMUNICATION CHANNEL</span>
+                         </a>
+                         <a href="#" className="hover:text-[#F2F2F2] transition-colors relative group" onPointerOver={()=>setCursorMode('TARGET')} onPointerOut={()=>setCursorMode('DEFAULT')}>
+                           GITHUB
+                           <span className="absolute -bottom-4 left-1/2 -translate-x-1/2 w-max opacity-0 group-hover:opacity-100 transition-opacity text-[8px] text-[#333]">INSPECT PUBLIC SYSTEMS</span>
+                         </a>
+                         <a href="#" className="hover:text-[#F2F2F2] transition-colors relative group" onPointerOver={()=>setCursorMode('TARGET')} onPointerOut={()=>setCursorMode('DEFAULT')}>
+                           LINKEDIN
+                           <span className="absolute -bottom-4 left-1/2 -translate-x-1/2 w-max opacity-0 group-hover:opacity-100 transition-opacity text-[8px] text-[#333]">VIEW PROFESSIONAL NODE</span>
+                         </a>
+                       </div>
+                    </motion.div>
+                  )}
+
+                </AnimatePresence>
+              </div>
+
+              {/* Bottom Bar */}
+              <div className="flex justify-between items-end text-[10px] text-[#555]">
+                <div>
+                  STATUS: <span className="text-green-900">●</span> ACTIVE<br/>
+                  LEARNING_STATE: CONTINUOUS
+                </div>
+                <div className="text-right">
+                  SCROLL TO NAVIGATE SYSTEM<br/>
+                  COORD: {layer.toFixed(2)}
+                </div>
+              </div>
+            </div>
+          );
+        };
+
+        function App() {
+          const [booting, setBooting] = useState(true);
+          const [layerScroll, setLayerScroll] = useState(0);
+          const [cursorMode, setCursorMode] = useState('DEFAULT');
+          const [focusedProject, setFocusedProject] = useState(null);
+
+          // Easter Egg State
+          const [keyBuffer, setKeyBuffer] = useState('');
+          const [sysMessage, setSysMessage] = useState(null);
+
+          // Derive active discrete layer from continuous scroll value
+          const activeLayer = Math.round(layerScroll);
+
+          useEffect(() => {
+            if (booting) return;
+
+            // Simulate spatial scrolling
+            const handleWheel = (e) => {
+              // Don't scroll layers if a project is focused
+              if (focusedProject) return;
+
+              const delta = e.deltaY * 0.005; // Sensitivity
+              setLayerScroll(prev => {
+                let next = prev + delta;
+                // Clamp layers between 0 and 5
+                return Math.max(0, Math.min(5, next));
+              });
+            };
+
+            window.addEventListener('wheel', handleWheel, { passive: false });
+
+            // Easter Egg Keyboard Listener
+            const handleKeyDown = (e) => {
+              const char = e.key.toUpperCase();
+              if (char.length === 1 && char.match(/[A-Z]/)) {
+                setKeyBuffer(prev => {
+                  const next = (prev + char).slice(-10); // Keep last 10 chars
+
+                  if (next.includes('WHOAMI')) {
+                     setSysMessage("KRISH GOYAL // HUMAN // STUDENT // BUILDER // STATUS: EVOLVING");
+                     setTimeout(() => setSysMessage(null), 4000);
+                  } else if (next.includes('FUTURE')) {
+                     setSysMessage("NOT FOUND. CREATING IT.");
+                     setTimeout(() => setSysMessage(null), 3000);
+                  }
+                  return next;
+                });
+              }
+            };
+
+            window.addEventListener('keydown', handleKeyDown);
+
+            return () => {
+              window.removeEventListener('wheel', handleWheel);
+              window.removeEventListener('keydown', handleKeyDown);
+            };
+          }, [booting, focusedProject]);
+
+          return (
+            <div className="w-screen h-screen bg-[#030303] overflow-hidden text-[#F2F2F2] cursor-none select-none relative">
+
+              {/* Easter Egg Message Overlay */}
+              <AnimatePresence>
+                {sysMessage && (
+                  <motion.div
+                    initial={{ opacity: 0, y: -20 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0 }}
+                    className="absolute top-12 left-1/2 -translate-x-1/2 z-50 font-mono text-[10px] tracking-widest text-[#F2F2F2] bg-[#000] border border-[#333] px-4 py-2"
+                  >
+                    SYSTEM OVERRIDE: {sysMessage}
+                  </motion.div>
+                )}
+              </AnimatePresence>
+
+              <CustomCursor cursorMode={cursorMode} />
+
+              <AnimatePresence>
+                {booting && <BootSequence onComplete={() => setBooting(false)} />}
+              </AnimatePresence>
+
+              {!booting && (
+                <>
+                  <HUDOverlay
+                    layer={activeLayer}
+                    setCursorMode={setCursorMode}
+                    focusedProject={focusedProject}
+                    setFocusedProject={setFocusedProject}
+                  />
+
+                  {/* 3D Environment */}
+                  <div className="absolute inset-0 z-0">
+                    <Canvas
+                      gl={{ antialias: false, powerPreference: "high-performance" }}
+                      dpr={[1, 2]}
+                    >
+                      <color attach="background" args={['#030303']} />
+                      <ambientLight intensity={0.2} />
+                      <directionalLight position={[10, 10, 5]} intensity={1} />
+
+                      {/* Background ambient stars/particles */}
+                      <Stars radius={100} depth={50} count={2000} factor={4} saturation={0} fade speed={1} />
+
+                      <Suspense fallback={null}>
+                        <CameraManager layerProgress={layerScroll} />
+                        <IntelligenceCore activeLayer={activeLayer} setCursorMode={setCursorMode} />
+                        <LayerIdentity active={activeLayer === LAYERS.IDENTITY} />
+                        <LayerMemory active={activeLayer === LAYERS.MEMORY} setCursorMode={setCursorMode} setFocusedProject={setFocusedProject} />
+                        <LayerSystems active={activeLayer === LAYERS.SYSTEMS} />
+
+                        {activeLayer === LAYERS.INTELLIGENCE && (
+                           <group position={[0,0,-5]}>
+                             <Text fontSize={0.5} color="#555" font="https://fonts.gstatic.com/s/inter/v12/UcCO3FwrK3iLTeHuS_fvQtMwCp50KnMw2boKoduKmMEVuLyeMZhrib2Bg-4.ttf">
+                               REASONING PIPELINE ACTIVE
+                             </Text>
+                           </group>
+                        )}
+                      </Suspense>
+                    </Canvas>
+                  </div>
+                </>
+              )}
+            </div>
+          );
+        }
+
+        // Initialize React application
+        const rootElement = document.getElementById('root');
+        const root = createRoot(rootElement);
+        root.render(<App />);
+    </script>
+</body>
+</html>

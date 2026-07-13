@@ -1,0 +1,1681 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NEXTICK — AI Financial Intelligence for NSE Equities</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='40' x2='40' y2='0'%3E%3Cstop offset='0%25' stop-color='%23F4F7F2'/%3E%3Cstop offset='45%25' stop-color='%23D4FF9A'/%3E%3Cstop offset='100%25' stop-color='%23B6F36B'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='40' height='40' rx='11' fill='url(%23g)'/%3E%3Cpath d='M9 27 16 19 21 23 31 11' stroke='%23050706' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M24 11H31V18' stroke='%23050706' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdn.plot.ly/plotly-2.32.0.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
+<style>
+  :root{
+    /* NEXTICK Institutional Design System — Obsidian Black + Rare Electric Lime */
+    --ink:              #050706;
+    --background-deep:  #030504;
+    --panel:            #080B09;
+    --panel-raise:      #0D110E;
+    --panel-hover:      #111612;
+
+    --glass:            rgba(13,17,14,0.72);
+    --glass-hi:         rgba(255,255,255,0.045);
+    --glass-subtle:     rgba(255,255,255,0.025);
+
+    --line:             rgba(255,255,255,0.075);
+    --line-soft:        rgba(255,255,255,0.04);
+    --line-strong:      rgba(255,255,255,0.13);
+
+    --accent:       #B6F36B; /* Electric Lime — used sparingly as AI/active signal */
+    --accent-soft:  rgba(182,243,107,0.10);
+    --accent-line:  rgba(182,243,107,0.28);
+    --accent-glow:  rgba(182,243,107,0.18);
+
+    --accent-bright:         #D4FF9A; /* Bright Lime — highlight tone, paired with accent only */
+    --accent-bright-soft:    rgba(212,255,154,0.08);
+
+    --amber:        #E8B85C;
+    --amber-soft:   rgba(232,184,92,0.10);
+
+    --accent-alt:         #8FFF5A; /* reserved secondary tone, currently unused in UI */
+
+    --up:           #4ADE80;
+    --up-soft:      rgba(74,222,128,0.10);
+
+    --down:         #FF6474;
+    --down-soft:    rgba(255,100,116,0.10);
+
+    --text:         #F4F7F2;
+    --text-dim:     #9AA39C;
+    --text-faint:   #454D47;
+    --text-muted:   #687169;
+
+    --display: 'Space Grotesk', sans-serif;
+    --sans: 'Inter', -apple-system, sans-serif;
+    --mono: 'IBM Plex Mono', ui-monospace, monospace;
+
+    --radius-lg: 20px;
+    --radius-md: 14px;
+    --radius-sm: 9px;
+
+    --ease-premium: cubic-bezier(0.22, 1, 0.36, 1);
+
+    --mobile-pad: 20px;
+    --mobile-nav-height: 60px;
+  }
+
+  *{ box-sizing:border-box; }
+  html{ scroll-behavior:smooth; }
+  ::selection{ background:var(--accent-soft); color:var(--accent); }
+
+  @media (prefers-reduced-motion: reduce){
+    *{ animation-duration:0.01ms !important; animation-iteration-count:1 !important; transition-duration:0.01ms !important; scroll-behavior:auto !important; }
+  }
+
+  html, body{
+    max-width:100%;
+    overflow-x:clip;
+  }
+
+  body{
+    margin:0;
+    background:var(--ink);
+    color:var(--text);
+    font-family:var(--sans);
+    -webkit-font-smoothing:antialiased;
+    position:relative;
+    overflow-x:hidden;
+  }
+
+  body.menu-open{ overflow:hidden; }
+
+  a{ color:inherit; }
+  section{ position:relative; }
+  button, select, input{ font-family:inherit; }
+
+  /* ---------- noise overlay ---------- */
+  .noise{
+    position:fixed; inset:0; z-index:3; pointer-events:none; opacity:0.03; mix-blend-mode:overlay;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+
+  /* ---------- aurora background ---------- */
+  #aurora-bg{ position:fixed; inset:0; z-index:0; pointer-events:none; overflow:hidden; }
+  #aurora-bg canvas{ position:absolute; inset:0; width:100%; height:100%; }
+  #aurora-bg::after{
+    content:""; position:absolute; inset:0;
+    background:radial-gradient(1200px 800px at 50% -10%, rgba(182,243,107,0.045), transparent 60%);
+  }
+
+  nav, main, footer{ position:relative; z-index:4; }
+
+  .rail{
+    position:fixed; top:0; bottom:0; width:1px; z-index:4; pointer-events:none;
+    background:linear-gradient(180deg, transparent, var(--line) 15%, var(--line) 85%, transparent);
+  }
+  .rail.left{ left:28px; } .rail.right{ right:28px; }
+  .rail .tick{
+    position:absolute; left:50%; transform:translateX(-50%);
+    font-family:var(--mono); font-size:10px; letter-spacing:3px; color:var(--text-faint);
+    writing-mode:vertical-rl; white-space:nowrap;
+  }
+  .rail.left .tick{ top:120px; }
+  .rail.right .tick{ bottom:120px; transform:translateX(-50%) rotate(180deg); }
+  @media (max-width:1500px){ .rail{ display:none; } }
+
+  .reveal{ opacity:0; transform:translateY(24px); }
+
+  /* ================= GLASS ================= */
+  .glass{
+    background:linear-gradient(145deg, rgba(15,19,16,0.88), rgba(9,12,10,0.78));
+    border:1px solid var(--line);
+    border-radius:var(--radius-lg);
+    backdrop-filter:blur(18px); -webkit-backdrop-filter:blur(18px);
+    box-shadow:0 24px 60px -32px rgba(0,0,0,0.85), inset 0 1px 0 rgba(255,255,255,0.04);
+    transition:border-color .3s var(--ease-premium), transform .3s var(--ease-premium), box-shadow .3s var(--ease-premium);
+  }
+
+  /* ================= NAV ================= */
+  nav{
+    position:sticky; top:0; z-index:60;
+    display:flex; align-items:center; justify-content:space-between;
+    padding:15px 5vw;
+    background:rgba(5,7,6,0.72);
+    backdrop-filter:blur(20px) saturate(120%); -webkit-backdrop-filter:blur(20px) saturate(120%);
+    border-bottom:1px solid rgba(255,255,255,0.045);
+    background-image:linear-gradient(180deg, rgba(255,255,255,0.02), transparent);
+  }
+  .nav-logo{ font-family:var(--display); font-weight:700; font-size:19px; letter-spacing:0.5px; display:flex; align-items:center; gap:9px; }
+  .logo-mark{ width:30px; height:30px; flex-shrink:0; border-radius:9px; filter:drop-shadow(0 3px 10px rgba(182,243,107,0.16)); transition:transform .3s var(--ease-premium); }
+  .nav-logo:hover .logo-mark{ transform:rotate(-6deg) scale(1.06); }
+  .nav-links{ display:flex; align-items:center; gap:26px; font-size:14px; color:var(--text-dim); }
+  .nav-links a:not(.nav-cta){ text-decoration:none; transition:color .2s ease; position:relative; padding-bottom:4px; }
+  .nav-links a:not(.nav-cta)::after{
+    content:""; position:absolute; left:50%; right:50%; bottom:-2px; height:2px; border-radius:2px;
+    background:var(--accent); transition:left .3s var(--ease-premium), right .3s var(--ease-premium); opacity:0.85;
+  }
+  .nav-links a:not(.nav-cta):hover{ color:var(--text); }
+  .nav-links a:not(.nav-cta):hover::after{ left:0; right:0; }
+  .nav-cta{
+    display:inline-flex; align-items:center; gap:7px;
+    background:rgba(255,255,255,0.02); border:1px solid rgba(255,255,255,0.09); color:#C5CBC6;
+    padding:8px 15px; border-radius:8px; font-size:13.5px; font-weight:500; text-decoration:none;
+    transition:border-color .2s ease, color .2s ease, transform .2s ease;
+  }
+  .nav-cta:hover{ border-color:rgba(182,243,107,0.30); color:var(--text); transform:translateY(-1px); }
+  .nav-cta svg{ width:15px; height:15px; fill:currentColor; }
+  @media (max-width:760px){ .nav-links a:not(.nav-cta){ display:none; } }
+
+  .nav-toggle{
+    display:none; flex-direction:column; justify-content:center; align-items:center; gap:5px;
+    width:36px; height:36px; background:var(--panel-raise); border:1px solid var(--line); border-radius:8px;
+    cursor:pointer; padding:0; flex-shrink:0;
+  }
+  .nav-toggle span{ display:block; width:16px; height:1.6px; border-radius:2px; background:var(--text-dim); transition:transform .25s ease, opacity .2s ease; }
+  .nav-toggle.open span:nth-child(1){ transform:translateY(6.5px) rotate(45deg); }
+  .nav-toggle.open span:nth-child(2){ opacity:0; }
+  .nav-toggle.open span:nth-child(3){ transform:translateY(-6.5px) rotate(-45deg); }
+
+  .mobile-menu{
+    display:flex; flex-direction:column; position:absolute; top:100%; left:0; right:0; z-index:59;
+    padding:0 5vw; gap:2px; background:rgba(5,7,6,0.98);
+    backdrop-filter:blur(18px); -webkit-backdrop-filter:blur(18px); border-bottom:1px solid var(--line-soft);
+    box-shadow:0 20px 40px -20px rgba(0,0,0,0.6);
+    max-height:0; overflow:hidden; opacity:0; pointer-events:none;
+    transition:max-height .38s cubic-bezier(.2,.8,.3,1), opacity .28s ease, padding .38s cubic-bezier(.2,.8,.3,1);
+  }
+  .mobile-menu.open{ max-height:560px; opacity:1; pointer-events:auto; padding:8px 5vw 14px; }
+  .mobile-menu a{ padding:14px 4px; font-size:14.5px; font-weight:500; color:var(--text-dim); text-decoration:none; border-bottom:1px solid var(--line-soft); transition:color .2s ease; }
+  .mobile-menu a:last-child{ border-bottom:none; }
+  .mobile-menu a:hover, .mobile-menu a:active{ color:var(--accent); }
+
+  @media (max-width:760px){
+    .nav-toggle{ display:flex; }
+    nav{ gap:10px; }
+    .nav-links{ gap:8px; margin-left:auto; }
+    .nav-links .nav-cta{ display:none; }
+  }
+
+  a:focus-visible, button:focus-visible, select:focus-visible{ outline:2px solid var(--accent-bright); outline-offset:2px; border-radius:6px; }
+
+  /* ================= HERO ================= */
+  .hero{
+    position:relative; display:flex; flex-direction:column; justify-content:center;
+    min-height:calc(100vh - 68px); padding:60px 4vw 100px; max-width:1560px; margin:0 auto; overflow:hidden;
+  }
+  .hero::before{
+    content:""; position:absolute; top:-20%; right:-10%; width:70%; height:80%; z-index:0; pointer-events:none;
+    background:radial-gradient(ellipse at center, rgba(182,243,107,0.05), transparent 65%);
+    filter:blur(40px);
+  }
+  #globe-canvas{ position:absolute; top:-8%; right:-6%; width:min(640px,58vw); height:min(640px,58vw); z-index:0; pointer-events:none; opacity:0.9; }
+  @media (max-width:940px){ #globe-canvas{ opacity:0.28; width:100%; height:100%; right:0; top:0; } }
+
+  .scroll-cue{
+    position:absolute; left:50%; bottom:26px; transform:translateX(-50%); z-index:2;
+    display:flex; flex-direction:column; align-items:center; gap:8px;
+    font-family:var(--mono); font-size:10.5px; letter-spacing:2px; color:var(--text-faint);
+    animation:cue-bob 2.2s ease-in-out infinite;
+  }
+  .scroll-cue svg{ width:14px; height:14px; stroke:var(--text-faint); fill:none; stroke-width:1.6; }
+  @keyframes cue-bob{ 0%,100%{ transform:translateX(-50%) translateY(0); } 50%{ transform:translateX(-50%) translateY(6px); } }
+
+  .hero-grid{ position:relative; z-index:1; display:grid; grid-template-columns:1.05fr 0.95fr; gap:60px; align-items:center; }
+  @media (max-width:940px){ .hero-grid{ grid-template-columns:1fr; } }
+
+  .eyebrow{
+    display:inline-flex; align-items:center; gap:8px; font-family:var(--mono); font-size:12px; letter-spacing:1.5px; color:var(--accent);
+    background:var(--accent-soft); border:1px solid var(--accent-line); padding:6px 13px; border-radius:20px; margin-bottom:22px;
+  }
+  .eyebrow .p{ width:6px; height:6px; border-radius:50%; background:var(--up); box-shadow:0 0 8px var(--up); animation:pulse-dot 1.8s ease-in-out infinite; }
+  @keyframes pulse-dot{ 0%,100%{opacity:1;} 50%{opacity:0.35;} }
+
+  h1.headline{ font-family:var(--display); font-weight:700; font-size:clamp(36px,5vw,60px); line-height:1.05; letter-spacing:-1.4px; margin:0 0 20px; color:var(--text); }
+  h1.headline .grad{
+    background: linear-gradient(100deg, #F4F7F2 0%, #D4FF9A 48%, #B6F36B 100%);
+    -webkit-background-clip:text; background-clip:text; color:transparent; background-size:220% 100%;
+    animation:gradshift 13s ease-in-out infinite;
+  }
+  @keyframes gradshift{ 0%,100%{ background-position:0% 50%; } 50%{ background-position:100% 50%; } }
+  .hero-sub{ font-size:16.5px; line-height:1.65; color:var(--text-dim); max-width:520px; margin:0 0 34px; }
+
+  .hero-actions{ display:flex; gap:14px; flex-wrap:wrap; }
+  .btn-primary, .btn-ghost{ position:relative; overflow:hidden; }
+  .btn-primary{
+    background: linear-gradient(135deg, #D4FF9A 0%, #B6F36B 100%);
+    color: #071006;
+    border:none;
+    padding:14px 26px; border-radius:var(--radius-sm); font-weight:600; font-size:14.5px; cursor:pointer;
+    text-decoration:none; display:inline-flex; align-items:center; gap:8px;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.35), 0 12px 35px rgba(182,243,107,0.14);
+    transition:transform .2s var(--ease-premium), box-shadow .25s var(--ease-premium), filter .15s ease;
+  }
+  .btn-primary::before{
+    content:""; position:absolute; top:0; left:-60%; width:40%; height:100%;
+    background:linear-gradient(115deg, transparent, rgba(255,255,255,0.55), transparent);
+    transform:skewX(-20deg); opacity:0; transition:opacity .15s ease;
+  }
+  .btn-primary:hover::before{ opacity:1; animation:btn-sweep .55s var(--ease-premium); }
+  @keyframes btn-sweep{ from{ left:-60%; } to{ left:130%; } }
+  .btn-primary:hover{
+    filter:brightness(1.03);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.4), 0 16px 45px rgba(182,243,107,0.22);
+    transform:translateY(-2px);
+  }
+  .btn-ghost{
+    border:1px solid rgba(255,255,255,0.09); color:#C5CBC6; background:rgba(255,255,255,0.02); padding:14px 24px; border-radius:var(--radius-sm);
+    font-weight:500; font-size:14.5px; text-decoration:none; transition:border-color .2s ease, color .2s ease, box-shadow .2s ease;
+  }
+  .btn-ghost:hover{ border-color:rgba(182,243,107,0.30); color:var(--text); box-shadow:0 8px 24px -12px rgba(182,243,107,0.14); }
+
+  .ripple{ position:absolute; border-radius:50%; background:rgba(255,255,255,0.28); transform:scale(0); animation:ripple .6s ease-out; pointer-events:none; }
+  @keyframes ripple{ to{ transform:scale(3); opacity:0; } }
+
+  .hero-stats{ display:flex; gap:34px; margin-top:52px; flex-wrap:wrap; }
+  .hero-stats .num{ font-family:var(--mono); font-size:22px; font-weight:600; color:var(--text); transition:color .2s ease; }
+  .hero-stats > div{ position:relative; padding-right:34px; }
+  .hero-stats > div:not(:last-child)::after{ content:""; position:absolute; right:0; top:10%; bottom:10%; width:1px; background:rgba(255,255,255,0.06); }
+  .hero-stats > div:hover .num{ color:var(--accent); }
+  .hero-stats .lbl{ font-size:12px; color:var(--text-muted); margin-top:3px; letter-spacing:0.3px; }
+  .lbl-short{ display:none; }
+
+  /* Mobile-only market intelligence panel (built from the same HERO_TICKERS data). */
+  .intel-panel{ display:none; }
+
+  /* ---- market data status badge ---- */
+  .market-status-badge{
+    display:inline-flex; align-items:center; gap:7px; font-family:var(--mono); font-size:10px; letter-spacing:1.2px; text-transform:uppercase;
+    padding:5px 12px; border-radius:20px; margin-bottom:16px;
+    background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.08); color:var(--text-muted);
+  }
+  .market-status-badge .msb-dot{ width:6px; height:6px; border-radius:50%; background:var(--text-faint); flex-shrink:0; }
+  .market-status-badge.mode-demo{ color:var(--text-dim); border-color:rgba(255,255,255,0.09); }
+  .market-status-badge.mode-demo .msb-dot{ background:var(--amber); }
+  .market-status-badge.mode-delayed{ color:var(--text-dim); border-color:rgba(255,255,255,0.09); }
+  .market-status-badge.mode-delayed .msb-dot{ background:var(--text-muted); }
+  .market-status-badge.mode-live{ color:var(--accent); border-color:var(--accent-line); background:var(--accent-soft); }
+  .market-status-badge.mode-live .msb-dot{ background:var(--up); box-shadow:0 0 8px var(--up); animation:pulse-dot 1.8s ease-in-out infinite; }
+
+  /* ---- AI hero cards ---- */
+  .hero-visual{ position:relative; z-index:2; width:100%; padding-top:8px; }
+  .hero-cards-wrap{
+    position:relative; width:100%; max-width:460px; margin:0 auto; height:380px;
+  }
+  .card-slot{ position:absolute; width:196px; }
+  .card-slot.slot-a{ top:-10px; left:-10px; }
+  .card-slot.slot-b{ top:190px; left:250px; }
+  @media (max-width:640px){
+    .hero-cards-wrap{ height:auto; display:flex; flex-direction:column; align-items:center; gap:22px; }
+    .card-slot{ position:static; width:210px; }
+  }
+
+  .mini-card{ padding:16px 17px 14px; display:flex; flex-direction:column; }
+  .mini-card-float{ width:196px; animation:floatCard 5.5s ease-in-out infinite; }
+  .card-slot.slot-b .mini-card-float{ animation-delay:-2.75s; }
+  @keyframes floatCard{ 0%,100%{ transform:translateY(0); } 50%{ transform:translateY(-5px); } }
+
+  .mc-top{ display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:9px; }
+  .mc-top .tag{ font-family:var(--mono); font-size:8.5px; letter-spacing:0.6px; color:var(--accent); background:var(--accent-soft); border:1px solid var(--accent-line); padding:3px 8px; border-radius:20px; white-space:nowrap; flex-shrink:0; }
+  .mc-top .live{ display:flex; align-items:center; gap:5px; font-family:var(--mono); font-size:8px; color:var(--text-faint); white-space:nowrap; flex-shrink:0; }
+  .mc-top .live .d{ width:5px; height:5px; border-radius:50%; background:var(--up); box-shadow:0 0 8px var(--up); animation:pulse-dot 1.8s ease-in-out infinite; }
+
+  .mc-ticker{ font-family:var(--mono); font-size:11px; color:var(--text-dim); margin-bottom:5px; letter-spacing:0.3px; }
+  .mc-price-row{ display:flex; align-items:flex-end; gap:9px; margin-bottom:2px; flex-wrap:wrap; }
+  .mc-price{ font-family:var(--display); font-size:19px; font-weight:700; margin:0; color:var(--text); }
+  .mc-gain{ font-family:var(--mono); font-size:10.5px; padding:2px 8px; border-radius:20px; margin-bottom:4px; }
+  .mc-gain.up{ color:var(--up); background:var(--up-soft); }
+  .mc-gain.down{ color:var(--down); background:var(--down-soft); }
+  .mc-delta{ font-family:var(--mono); font-size:9.5px; color:var(--text-faint); margin-bottom:11px; }
+
+  .mc-bars{ display:flex; align-items:flex-end; gap:3px; height:26px; margin-bottom:10px; }
+  .mc-bars .bar{ flex:1; border-radius:2px 2px 0 0; }
+
+  .mc-foot{ display:flex; align-items:center; justify-content:space-between; gap:8px; padding-top:9px; border-top:1px solid rgba(255,255,255,0.05); }
+  .pill{ font-family:var(--mono); font-size:10px; padding:2px 9px; border-radius:20px; letter-spacing:0.4px; }
+  .pill.bull{ background:var(--up-soft); color:var(--up); border:1px solid rgba(74,222,128,0.30); }
+  .pill.bear{ background:var(--down-soft); color:var(--down); border:1px solid rgba(255,100,116,0.30); }
+  .pill.risk-low{ background:var(--up-soft); color:var(--up); }
+  .pill.risk-med{ background:var(--amber-soft); color:var(--amber); }
+  .pill.risk-high{ background:var(--down-soft); color:var(--down); }
+  .mc-chip{ font-family:var(--mono); font-size:9px; color:var(--text-faint); }
+
+  /* ================= MARKET STRIP ================= */
+  .market-strip{ border-top:1px solid rgba(255,255,255,0.045); border-bottom:1px solid rgba(255,255,255,0.045); background:#070A08; overflow:hidden; position:relative; }
+  .market-strip::before, .market-strip::after{ content:""; position:absolute; top:0; bottom:0; width:70px; z-index:2; pointer-events:none; }
+  .market-strip::before{ left:0; background:linear-gradient(90deg, #070A08, transparent); }
+  .market-strip::after{ right:0; background:linear-gradient(270deg, #070A08, transparent); }
+  .marquee{ display:flex; width:max-content; animation:marquee 34s linear infinite; padding:16px 0; }
+  .market-strip:hover .marquee{ animation-play-state:paused; }
+  @keyframes marquee{ from{ transform:translateX(0); } to{ transform:translateX(-50%); } }
+  .mchip{ display:flex; align-items:center; gap:10px; padding:0 26px; border-right:1px solid var(--line-soft); white-space:nowrap; }
+  .mchip .mname{ font-family:var(--mono); font-size:12px; color:#8D978F; letter-spacing:0.5px; }
+  .mchip .mval{ font-family:var(--mono); font-size:13px; font-weight:600; color:#E7EBE8; }
+  .mchip .mdelta{ font-family:var(--mono); font-size:11.5px; }
+  .mchip .mdelta.up{ color:var(--up); } .mchip .mdelta.down{ color:var(--down); }
+
+  /* ================= SECTIONS ================= */
+  .section-wrap{ max-width:1440px; margin:0 auto; padding:90px 4vw; }
+  .section-head{ max-width:600px; margin-bottom:48px; }
+  .section-head .eyebrow{ margin-bottom:14px; }
+  .section-head h2{ font-family:var(--display); font-size:clamp(26px,3.2vw,34px); margin:0 0 10px; letter-spacing:-0.5px; }
+  .section-head p{ color:var(--text-dim); font-size:15px; line-height:1.6; margin:0; }
+  .section-head.center{ margin-left:auto; margin-right:auto; text-align:center; }
+
+  /* ---- pipeline (full-screen section) ---- */
+  #how{ min-height:100vh; display:flex; flex-direction:column; justify-content:center; padding-top:70px; padding-bottom:70px; }
+  #how .section-head{ margin-bottom:60px; }
+  #how .section-head h2{ font-size:clamp(30px,4vw,42px); }
+
+  .pipeline{ display:flex; align-items:center; gap:0; overflow-x:auto; padding:26px 4px 46px; scrollbar-width:thin; }
+  .pnode{ flex:0 0 auto; width:172px; display:flex; flex-direction:column; align-items:center; text-align:center; gap:14px; position:relative; }
+  .pnode .ic{ width:72px; height:72px; border-radius:20px; display:flex; align-items:center; justify-content:center; border:1px solid rgba(255,255,255,0.07); background:var(--panel-raise); transition:border-color .4s ease, box-shadow .4s ease, transform .4s ease; }
+  .pnode .ic svg{ width:30px; height:30px; stroke:var(--text-muted); fill:none; stroke-width:1.6; transition:stroke .4s ease; }
+  .pnode.lit .ic{ border-color:rgba(182,243,107,0.45); box-shadow:0 0 30px rgba(182,243,107,0.16); transform:translateY(-4px) scale(1.08); }
+  .pnode.lit .ic svg{ stroke:var(--accent); }
+  .pnode-content{ display:contents; }
+  .pnode b{ font-size:14.5px; font-weight:600; color:var(--text); }
+  .pnode span{ font-size:12px; color:#C9CFCA; }
+  .pconnect{ flex:0 0 auto; width:56px; height:2px; background:rgba(255,255,255,0.06); position:relative; overflow:hidden; margin-top:-48px; }
+  .pconnect::after{ content:""; position:absolute; inset:0; background:linear-gradient(90deg, transparent, var(--accent), transparent); width:40%; transform:translateX(-100%); }
+  .pconnect.flow::after{ animation:flow 1.4s ease-in-out infinite; }
+  @keyframes flow{ to{ transform:translateX(350%); } }
+
+  /* ---- how / steps ---- */
+  .steps{ display:grid; grid-template-columns:repeat(3,1fr); gap:22px; }
+  @media (max-width:800px){ .steps{ grid-template-columns:1fr; } }
+  .step{ padding:30px 26px; border-top:1px solid rgba(255,255,255,0.08); transition:transform .25s var(--ease-premium), box-shadow .25s ease; position:relative; }
+  .step:hover{ transform:translateY(-4px); }
+  .step .idx{ font-family:var(--mono); font-size:12px; color:var(--text-muted); letter-spacing:1.5px; margin-bottom:16px; display:flex; align-items:center; gap:8px; }
+  .step .idx .dotmark{ width:6px; height:6px; border-radius:50%; display:inline-block; }
+  .step.s1 .idx .dotmark{ background:#AAB2AC; }
+  .step.s2 .idx .dotmark{ background:var(--amber); }
+  .step.s3 .idx .dotmark{ background:var(--accent); box-shadow:0 0 8px rgba(182,243,107,0.5); }
+  .step h3{ font-size:17px; font-weight:600; margin:0 0 9px; color:var(--text); }
+  .step p{ font-size:14px; color:var(--text-dim); line-height:1.65; margin:0; }
+
+  /* ================= TOOL / CONSOLE ================= */
+  #tool{ background:linear-gradient(180deg, var(--panel), var(--ink) 65%); border-top:1px solid var(--line-soft); border-bottom:1px solid var(--line-soft); }
+  .console{ max-width:1020px; margin:0 auto; border-radius:var(--radius-lg); overflow:hidden; border-color:rgba(182,243,107,0.13); box-shadow:0 30px 90px -50px rgba(182,243,107,0.22), 0 24px 60px -32px rgba(0,0,0,0.85); }
+  .console-bar{ display:flex; align-items:center; justify-content:space-between; padding:13px 22px; border-bottom:1px solid var(--line); background:rgba(255,255,255,0.018); }
+  .console-bar .title{ font-family:var(--mono); font-size:12px; color:#7E8980; letter-spacing:1px; }
+  .console-bar .lights{ display:flex; gap:6px; }
+  .console-bar .lights span{ width:9px; height:9px; border-radius:50%; opacity:0.7; }
+  .console-bar .lights span:nth-child(1){ background:#8A5A5E; } .console-bar .lights span:nth-child(2){ background:#8A7A50; } .console-bar .lights span:nth-child(3){ background:#5A8A63; }
+
+  .console-body{ padding:28px 30px; }
+  #output-panel{ scroll-margin-top:82px; }
+
+  .field-label{ font-family:var(--mono); font-size:11px; letter-spacing:1.5px; color:var(--text-faint); text-transform:uppercase; margin-bottom:10px; }
+  .input-group{ display:flex; gap:10px; margin-bottom:6px; flex-wrap:wrap; }
+
+  select{
+    flex:1; min-width:220px; background:var(--panel-raise); border:1px solid rgba(255,255,255,0.08); color:#E8ECE9;
+    padding:14px 16px; border-radius:var(--radius-sm); font-size:14.5px; outline:none; cursor:pointer; appearance:none;
+    background-image:url("data:image/svg+xml;charset=US-ASCII,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22292.4%22%20height%3D%22292.4%22%3E%3Cpath%20fill%3D%22%23687169%22%20d%3D%22M287%2069.4a17.6%2017.6%200%200%200-13-5.4H18.4c-5%200-9.3%201.8-12.9%205.4A17.6%2017.6%200%200%200%200%2082.2c0%205%201.8%209.3%205.4%2012.9l128%20127.9c3.6%203.6%207.8%205.4%2012.8%205.4s9.2-1.8%2012.8-5.4L287%2095c3.5-3.5%205.4-7.8%205.4-12.8%200-5-1.9-9.2-5.5-12.8z%22%2F%3E%3C%2Fsvg%3E");
+    background-repeat:no-repeat; background-position:right 15px top 50%; background-size:11px auto;
+    transition:border-color .2s ease, box-shadow .2s ease, background-image .2s ease;
+  }
+  select:focus{
+    border-color:rgba(182,243,107,0.45); box-shadow:0 0 0 3px rgba(182,243,107,0.08);
+    background-image:url("data:image/svg+xml;charset=US-ASCII,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22292.4%22%20height%3D%22292.4%22%3E%3Cpath%20fill%3D%22%23B6F36B%22%20d%3D%22M287%2069.4a17.6%2017.6%200%200%200-13-5.4H18.4c-5%200-9.3%201.8-12.9%205.4A17.6%2017.6%200%200%200%200%2082.2c0%205%201.8%209.3%205.4%2012.9l128%20127.9c3.6%203.6%207.8%205.4%2012.8%205.4s9.2-1.8%2012.8-5.4L287%2095c3.5-3.5%205.4-7.8%205.4-12.8%200-5-1.9-9.2-5.5-12.8z%22%2F%3E%3C%2Fsvg%3E");
+  }
+
+  button#predict-btn{
+    background: linear-gradient(135deg, #D4FF9A 0%, #B6F36B 100%);
+    color: #071006;
+    border:none;
+    padding:0 26px; border-radius:var(--radius-sm); font-weight:600; font-size:14px; cursor:pointer;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.35), 0 12px 35px rgba(182,243,107,0.14);
+    transition:transform .2s var(--ease-premium), box-shadow .25s var(--ease-premium), filter .15s ease; position:relative; overflow:hidden;
+  }
+  button#predict-btn::before{
+    content:""; position:absolute; top:0; left:-60%; width:40%; height:100%;
+    background:linear-gradient(115deg, transparent, rgba(255,255,255,0.5), transparent);
+    transform:skewX(-20deg); opacity:0; transition:opacity .15s ease;
+  }
+  button#predict-btn:hover:not(:disabled)::before{ opacity:1; animation:btn-sweep .55s var(--ease-premium); }
+  button#predict-btn:hover:not(:disabled){
+    filter:brightness(1.03);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.4), 0 16px 45px rgba(182,243,107,0.22);
+    transform:translateY(-1px);
+  }
+  button#predict-btn:disabled{ background:var(--panel-raise); color:var(--text-faint); box-shadow:none; cursor:not-allowed; }
+
+  /* ---- AI thinking sequence ---- */
+  .thinking{ margin-top:28px; padding:20px 22px; border-radius:var(--radius-md); background:var(--panel-raise); border:1px solid var(--line); overflow:hidden; transition:max-height .4s ease, opacity .35s ease, margin-top .35s ease, padding-top .35s ease, padding-bottom .35s ease; }
+  .think-step{ position:relative; display:flex; align-items:center; gap:12px; padding:7px 10px; margin:0 -10px; border-radius:8px; font-family:var(--mono); font-size:12.5px; color:var(--text-faint); opacity:0.5; transition:opacity .3s ease, color .3s ease, background .3s ease; }
+  .think-step .dot{ width:16px; height:16px; border-radius:50%; border:1.5px solid var(--line-strong); flex-shrink:0; display:flex; align-items:center; justify-content:center; transition:border-color .3s ease, background .3s ease; }
+  .think-step.active{ opacity:1; color:var(--text); background:rgba(182,243,107,0.05); }
+  .think-step.active .dot{ border-color:var(--accent); box-shadow:0 0 14px rgba(182,243,107,0.30); }
+  .think-step.active .dot::after{ content:""; width:6px; height:6px; border-radius:50%; background:var(--accent); animation:pulse-dot 1s ease-in-out infinite; }
+  .think-step.done{ opacity:0.85; color:var(--up); background:transparent; }
+  .think-step.done .dot{ border-color:var(--up); background:var(--up-soft); }
+  .think-step.done .dot::after{ content:"✓"; font-size:9px; color:var(--up); }
+
+  .result-card{ margin-top:16px; padding:18px 22px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:16px; scroll-margin-top:82px; }
+  .result-label{ font-family:var(--mono); font-size:11px; letter-spacing:1.5px; color:var(--text-faint); text-transform:uppercase; margin:0 0 8px; }
+  #predicted-price{ font-family:var(--display); font-size:32px; font-weight:700; color:var(--text); margin:0; animation:price-in .45s var(--ease-premium); }
+  @keyframes price-in{ from{ opacity:0; transform:translateY(6px); filter:blur(4px); } to{ opacity:1; transform:translateY(0); filter:blur(0); } }
+  #predicted-price .cur{ color:var(--accent); }
+  .result-right{ display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+  #display-ticker{ font-family:var(--mono); font-size:12px; color:var(--text-dim); background:var(--ink); border:1px solid var(--line); padding:6px 13px; border-radius:20px; }
+
+  .result-meta{ margin-top:10px; display:flex; flex-wrap:wrap; gap:0; border:1px solid var(--line-soft); border-radius:var(--radius-md); overflow:hidden; }
+  .rm-item{ flex:1 1 140px; padding:11px 16px; border-right:1px solid var(--line-soft); background:rgba(255,255,255,0.012); }
+  .rm-item:last-child{ border-right:none; }
+  .rm-k{ display:block; font-family:var(--mono); font-size:9.5px; letter-spacing:0.8px; text-transform:uppercase; color:var(--text-faint); margin-bottom:5px; }
+  .rm-v{ display:block; font-family:var(--mono); font-size:12.5px; font-weight:600; color:var(--text-dim); }
+  .rm-v.accent{ color:var(--accent); }
+
+  #plotly-chart{ margin-top:14px; border-radius:var(--radius-md); border:1px solid var(--line); background:var(--panel-raise); padding:8px; height:340px; }
+
+  .error-msg{ margin-top:22px; padding:20px 22px; border-radius:var(--radius-md); background:rgba(255,100,116,0.05); border:1px solid rgba(255,100,116,0.20); display:flex; align-items:flex-start; gap:16px; }
+  .error-icon{ width:38px; height:38px; border-radius:11px; background:var(--down-soft); display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+  .error-icon svg{ width:19px; height:19px; stroke:var(--down); fill:none; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+  .error-content{ flex:1; min-width:0; }
+  .error-content h4{ margin:0 0 5px; font-size:15px; font-weight:600; color:var(--text); }
+  .error-content p{ margin:0 0 12px; font-size:13.5px; color:var(--text-dim); line-height:1.6; }
+  .error-tech{ font-family:var(--mono); font-size:11px; color:var(--text-faint); background:var(--panel); border:1px solid var(--line-soft); padding:8px 11px; border-radius:7px; word-break:break-all; margin-bottom:12px; }
+  .error-retry{
+    font-family:inherit; font-size:13px; font-weight:600; color:var(--text); background:var(--panel-raise);
+    border:1px solid var(--line); padding:9px 18px; border-radius:8px; cursor:pointer;
+    transition:border-color .2s ease, color .2s ease;
+  }
+  .error-retry:hover{ border-color:var(--down); color:var(--down); }
+
+  .hidden{ display:none !important; }
+
+  .fade-in{ opacity:0; transition:opacity .45s ease; }
+  .fade-in.show{ opacity:1; }
+
+  /* ---- explainability ---- */
+  .explain{ margin-top:14px; padding:18px 22px; border-left:2px solid rgba(182,243,107,0.30); }
+  .explain h4{ margin:0 0 4px; font-size:14.5px; font-weight:600; display:flex; align-items:center; gap:8px; color:var(--text); }
+  .explain .sub{ font-size:12.5px; color:var(--text-faint); margin:0 0 6px; }
+  .explain .ai-label{ font-family:var(--mono); font-size:10px; letter-spacing:1.5px; text-transform:uppercase; color:rgba(182,243,107,0.75); margin:0 0 14px; display:block; }
+  .explain-grid{ display:grid; grid-template-columns:repeat(auto-fit, minmax(150px,1fr)); gap:12px; margin-bottom:14px; }
+  .exp-metric{ background:var(--panel); border:1px solid var(--line-soft); border-radius:10px; padding:12px 14px; }
+  .exp-metric .k{ font-family:var(--mono); font-size:10.5px; color:var(--text-faint); letter-spacing:0.5px; text-transform:uppercase; margin-bottom:6px; }
+  .exp-metric .v{ font-family:var(--mono); font-size:16px; font-weight:600; color:var(--text); }
+  .exp-narrative{ font-size:13.5px; line-height:1.7; color:var(--text-dim); background:var(--panel); padding:14px 16px; border-radius:8px; }
+  .exp-narrative b{ color:var(--text); font-weight:600; }
+
+  /* ---- performance dashboard ---- */
+  .perf-badge{ font-family:var(--mono); font-size:10px; letter-spacing:1px; color:var(--text-dim); background:var(--glass-hi); border:1px solid var(--line); padding:3px 9px; border-radius:20px; }
+  .perf-grid{ display:grid; grid-template-columns:repeat(4,1fr); gap:16px; margin-top:26px; }
+  @media (max-width:800px){ .perf-grid{ grid-template-columns:repeat(2,1fr); } }
+  .perf-card{ padding:22px 18px; text-align:center; transition:border-color .25s ease, transform .25s var(--ease-premium); }
+  .perf-card:hover{ border-color:rgba(182,243,107,0.22); transform:translateY(-2px); }
+  .perf-card .pc-ticker{ font-family:var(--mono); font-size:13.5px; color:#AAB2AC; margin-bottom:14px; letter-spacing:0.3px; }
+  .perf-card .pc-row{ display:flex; justify-content:center; gap:18px; }
+  .perf-card .v{ font-family:var(--display); font-size:20px; font-weight:700; color:var(--text); }
+  .perf-card .v.mae{ color:#C3CAC4; }
+  .perf-card .k{ font-family:var(--mono); font-size:10.5px; color:var(--text-faint); letter-spacing:0.6px; margin-top:6px; }
+
+  /* ---- history ---- */
+  .history-empty{ font-family:var(--mono); font-size:13px; color:var(--text-faint); padding:30px; text-align:center; border:1px dashed var(--line); border-radius:var(--radius-md); }
+  .history-list{
+    display:flex; flex-direction:column; gap:8px;
+    max-height:328px;
+    overflow-y:auto;
+    padding-right:6px;
+    scrollbar-width:thin;
+    scrollbar-color:rgba(255,255,255,0.10) transparent;
+  }
+  .history-list::-webkit-scrollbar{ width:6px; }
+  .history-list::-webkit-scrollbar-track{ background:transparent; }
+  .history-list::-webkit-scrollbar-thumb{ background:rgba(255,255,255,0.10); border-radius:10px; }
+  .history-list::-webkit-scrollbar-thumb:hover{ background:rgba(255,255,255,0.18); }
+  .hist-item{
+    display:flex; align-items:center; justify-content:space-between; gap:14px; padding:14px 18px; flex-wrap:wrap; flex-shrink:0;
+    background:rgba(255,255,255,0.018); border:1px solid rgba(255,255,255,0.05); border-radius:10px;
+    transition:background .2s ease, border-color .2s ease;
+  }
+  .hist-item:hover{ background:rgba(255,255,255,0.03); border-color:rgba(255,255,255,0.09); }
+  .hist-left{ display:flex; align-items:center; gap:14px; }
+  .hist-tick{ font-family:var(--mono); font-size:12.5px; font-weight:600; color:var(--text); background:var(--panel); border:1px solid var(--line-soft); padding:6px 11px; border-radius:8px; }
+  .hist-time{ font-family:var(--mono); font-size:11px; color:var(--text-faint); }
+  .hist-price{ font-family:var(--mono); font-size:15px; font-weight:600; color:var(--text); }
+
+  /* ---- company info ---- */
+  .company-grid{ display:grid; grid-template-columns:repeat(auto-fit, minmax(160px,1fr)); gap:14px; }
+  .co-field{ padding:16px 17px; }
+  .co-field .k{ font-family:var(--mono); font-size:10px; letter-spacing:0.6px; color:var(--text-faint); text-transform:uppercase; margin-bottom:7px; }
+  .co-field .v{ font-size:14px; font-weight:600; color:var(--text); }
+  .co-note{ margin-top:16px; font-size:11.5px; color:var(--text-faint); font-family:var(--mono); }
+
+  /* ================= STACK STRIP ================= */
+  .stack-strip{ display:flex; gap:14px; flex-wrap:wrap; justify-content:center; padding:56px 4vw; max-width:1440px; margin:0 auto; }
+  .stack-chip{ font-family:var(--mono); font-size:12.5px; color:#8D978F; border:1px solid rgba(255,255,255,0.07); padding:8px 16px; border-radius:20px; display:flex; align-items:center; gap:8px; transition:border-color .2s ease, color .2s ease; }
+  .stack-chip:hover{ border-color:rgba(182,243,107,0.18); color:var(--text); }
+  .stack-chip .sw{ width:6px; height:6px; border-radius:50%; background:var(--text-muted); transition:background .2s ease; }
+  .stack-chip:hover .sw{ background:var(--accent); }
+
+  /* ================= FOOTER ================= */
+  footer{ border-top:1px solid var(--line-soft); }
+  .footer-inner{ max-width:1440px; margin:0 auto; padding:60px 4vw 30px; display:grid; grid-template-columns:1.4fr 1fr 1fr; gap:40px; }
+  @media (max-width:800px){ .footer-inner{ grid-template-columns:1fr; } }
+  .footer-brand .nav-logo{ margin-bottom:12px; }
+  .footer-brand p{ font-size:13px; color:var(--text-dim); line-height:1.6; max-width:320px; }
+  .footer-col h5{ font-family:var(--mono); font-size:11px; letter-spacing:1.2px; color:var(--text-faint); text-transform:uppercase; margin:0 0 16px; }
+  .footer-col a{ display:block; font-size:13.5px; color:var(--text-dim); text-decoration:none; margin-bottom:11px; transition:color .2s ease; }
+  .footer-col a:hover{ color:var(--accent); }
+  .footer-col p.developer-name{ font-size:14.5px; color:var(--text); font-weight:600; margin:0 0 12px; }
+  .footer-col p.stack-line{ font-size:13.5px; color:var(--text-dim); margin:0 0 11px; line-height:1.5; }
+  .footer-divider{ height:1px; max-width:1440px; margin:0 auto; background:linear-gradient(90deg, transparent, var(--line), transparent); }
+  .footer-bottom{ max-width:1440px; margin:0 auto; padding:22px 4vw; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; }
+  .footer-note{ font-size:12.5px; color:var(--text-faint); }
+  .gh-btn{ display:inline-flex; align-items:center; gap:8px; text-decoration:none; color:var(--text-dim); font-size:13px; font-weight:500; transition:color .2s ease; }
+  .gh-btn:hover{ color:var(--accent); }
+  .gh-btn svg{ width:16px; height:16px; fill:currentColor; }
+
+  /* =====================================================================
+     MOBILE RESPONSIVE OVERRIDES
+     ===================================================================== */
+  @media (max-width:640px){
+    :root{ --mobile-pad:20px; }
+    .hero, .hero-grid, .hero-text, .hero-visual,
+    .section-wrap, .section-head, .console, .console-body, .console-bar,
+    .steps, .step, .pipeline, .pnode, .pnode-content,
+    .company-grid, .co-field, .explain-grid, .exp-metric,
+    .perf-grid, .perf-card, .history-list, .hist-item,
+    .footer-inner, .footer-col, .footer-brand,
+    .input-group, select, .hero-actions, .hero-stats,
+    .intel-panel, .intel-item{ min-width:0; max-width:100%; }
+    img, svg, canvas, video{ max-width:100%; }
+
+    nav{ padding:12px var(--mobile-pad); gap:8px; }
+    .nav-logo{ font-size:16px; gap:7px; }
+    .logo-mark{ width:24px; height:24px; }
+    .nav-toggle{ width:38px; height:38px; -webkit-tap-highlight-color:transparent; touch-action:manipulation; }
+
+    .mobile-menu{
+      position:absolute; top:100%; left:0; right:0; bottom:auto; z-index:59;
+      display:flex; flex-direction:column; padding:10px var(--mobile-pad) 24px; gap:0;
+      background:rgba(5,7,6,0.97); backdrop-filter:blur(24px); -webkit-backdrop-filter:blur(24px);
+      box-shadow:inset 0 1px 0 var(--line-soft), 0 0 60px rgba(182,243,107,0.05);
+      border-bottom:none; max-height:none; height:calc(100vh - var(--mobile-nav-height));
+      height:calc(100dvh - var(--mobile-nav-height)); overflow:hidden auto; opacity:0;
+      transform:translateY(-8px); pointer-events:none; transition:opacity .3s ease, transform .3s cubic-bezier(.2,.8,.3,1);
+    }
+    .mobile-menu.open{ max-height:none; opacity:1; transform:translateY(0); pointer-events:auto; padding:10px var(--mobile-pad) 24px; }
+    .mobile-menu a{ padding:0; min-height:54px; display:flex; align-items:center; font-size:16.5px; font-weight:600; color:var(--text); border-bottom:1px solid var(--line-soft); -webkit-tap-highlight-color:transparent; }
+    .mobile-menu a:active{ color:var(--accent); }
+
+    .hero{ padding:24px var(--mobile-pad) 64px; min-height:auto; }
+    .scroll-cue{ display:none; }
+    #globe-canvas{ opacity:0.12; -webkit-mask-image:radial-gradient(circle at 68% 22%, black 28%, transparent 70%); mask-image:radial-gradient(circle at 68% 22%, black 28%, transparent 70%); }
+    .hero-text{ min-width:0; }
+    .eyebrow{ font-size:10.5px; padding:5px 11px; margin-bottom:18px; }
+
+    h1.headline{ font-size:clamp(30px,9vw,38px); line-height:1.02; letter-spacing:-1.2px; overflow-wrap:normal; word-break:normal; margin:0; min-width:0; max-width:100%; }
+    .hero-text, .headline, .headline .grad{ min-width:0; max-width:100%; }
+    h1.headline .grad{ display:block; margin-top:10px; font-size:clamp(30px,9vw,38px); line-height:1.06; }
+    .hero-sub{ font-size:14.5px; line-height:1.6; max-width:100%; margin:22px 0 28px; }
+
+    .hero-actions{ display:grid; grid-template-columns:1fr; gap:10px; }
+    .hero-actions .btn-primary{ width:100%; height:52px; padding:0 20px; justify-content:center; font-size:15.5px; border-radius:12px; }
+    .hero-actions .btn-ghost{ height:48px; padding:0 10px; width:100%; min-width:0; justify-content:center; text-align:center; font-size:13.5px; border-radius:12px; display:flex; align-items:center; }
+    .btn-primary:active, .btn-ghost:active, .nav-cta:active{ transform:scale(0.98); }
+
+    .hero-stats{ margin-top:32px; gap:0; padding:16px 4px; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); background:var(--glass); border-radius:14px; border:1px solid var(--line-soft); }
+    .hero-stats > div{ text-align:center; padding:0 6px; min-width:0; position:relative; }
+    .hero-stats > div:not(:last-child)::after{ content:""; position:absolute; right:0; top:10%; bottom:10%; width:1px; background:var(--line-soft); }
+    .hero-stats .num{ font-size:17px; }
+    .hero-stats .lbl{ font-family:var(--mono); font-size:9.5px; margin-top:5px; line-height:1.3; }
+    .lbl-full{ display:none; } .lbl-short{ display:inline; }
+    .hero-visual{ padding-top:36px; }
+
+    .hero-cards-wrap{ display:none; }
+    .intel-panel{ display:block; width:100%; max-width:100%; min-width:0; padding:18px; border-radius:18px; }
+    .intel-head{ display:flex; align-items:center; justify-content:space-between; margin-bottom:14px; }
+    .intel-title{ font-family:var(--mono); font-size:11px; letter-spacing:1.5px; text-transform:uppercase; color:var(--text-dim); }
+    .intel-live{ display:flex; align-items:center; gap:6px; font-family:var(--mono); font-size:9.5px; color:var(--text-faint); }
+    .intel-live .d{ width:6px; height:6px; border-radius:50%; background:var(--up); box-shadow:0 0 8px var(--up); }
+    .intel-item{ padding:12px 0; min-width:0; }
+    .intel-item.intel-divider{ border-top:1px solid var(--line-soft); }
+    .intel-row1{ display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:8px; }
+    .intel-ticker{ font-family:var(--mono); font-size:12.5px; font-weight:600; color:var(--text); }
+    .intel-price{ font-family:var(--display); font-size:16px; font-weight:700; color:var(--text); }
+    .intel-row2{ display:flex; align-items:center; gap:10px; margin-bottom:10px; }
+    .intel-bars{ display:flex; align-items:flex-end; gap:2px; height:20px; flex:1; min-width:0; }
+    .intel-bars .bar{ flex:1; border-radius:2px 2px 0 0; }
+    .intel-row3{ display:flex; align-items:center; justify-content:space-between; gap:8px; }
+
+    .marquee{ padding:10px 0; }
+    .mchip{ padding:0 15px; gap:6px; }
+    .mchip .mname{ font-size:10.5px; }
+    .mchip .mval{ font-size:11.5px; }
+    .mchip .mdelta{ font-size:10px; }
+
+    .section-wrap{ padding:72px var(--mobile-pad); }
+    .section-head{ margin-bottom:36px; }
+    .section-head h2{ font-size:clamp(21px,6.4vw,27px); }
+    .section-head p{ font-size:13.5px; }
+    #how{ min-height:auto; padding-top:72px; padding-bottom:72px; }
+    #how .section-head{ margin-bottom:36px; }
+    #how .section-head h2{ font-size:clamp(23px,6.6vw,28px); }
+    #tool .section-wrap{ padding-top:80px; padding-bottom:80px; }
+    #performance{ padding-top:80px; padding-bottom:80px; }
+
+    .pipeline{ display:flex; flex-direction:column; align-items:stretch; overflow-x:visible; padding:8px 4px 8px 0; gap:0; position:relative; }
+    .pipeline::before{ content:""; position:absolute; left:23px; top:10px; bottom:10px; width:2px; background:linear-gradient(180deg, rgba(182,243,107,0.28), var(--line) 85%); }
+    .pnode{ flex-direction:row; align-items:center; text-align:left; width:auto; gap:0; display:grid; grid-template-columns:48px minmax(0,1fr); column-gap:16px; padding:12px 0 22px; position:relative; }
+    .pnode .ic{ position:relative; left:0; top:0; transform:none; width:48px; height:48px; border-radius:13px; margin:0; background:var(--panel); z-index:1; }
+    .pnode .ic svg{ width:19px; height:19px; }
+    .pnode.lit .ic{ transform:scale(1.08); }
+    .pnode-content{ display:flex; flex-direction:column; justify-content:center; gap:5px; min-width:0; }
+    .pnode b{ font-size:14px; line-height:1.3; display:block; }
+    .pnode span{ font-size:11.5px; line-height:1.4; display:block; }
+    .pconnect{ display:none; }
+
+    .steps{ gap:14px; margin-top:8px; }
+    .step{ padding:20px; border-radius:16px; }
+    .step:hover{ transform:none; }
+    .step .idx{ font-size:10px; margin-bottom:10px; }
+    .step h3{ font-size:15px; }
+    .step p{ font-size:12.5px; line-height:1.65; }
+
+    .console{ border-radius:16px; width:100%; }
+    .console-bar{ padding:11px 16px; }
+    .console-bar .title{ font-size:10px; letter-spacing:0.5px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:60vw; }
+    .console-body{ padding:18px; }
+    .field-label{ font-size:10px; }
+    .input-group{ flex-direction:column; gap:10px; }
+    select{ width:100%; min-width:0; height:52px; font-size:15px; padding:12px 40px 12px 14px; }
+    button#predict-btn{ width:100%; height:52px; font-size:14.5px; -webkit-tap-highlight-color:transparent; touch-action:manipulation; }
+    button#predict-btn:active:not(:disabled){ transform:scale(0.98); filter:brightness(0.96); }
+
+    .company-grid{ grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+    .co-field{ padding:13px 14px; }
+    .co-field .k{ font-size:9.5px; }
+    .co-field .v{ font-size:13px; overflow-wrap:break-word; }
+    .co-note{ font-size:11px; line-height:1.6; margin-top:14px; }
+
+    .thinking{ padding:16px; margin-top:22px; }
+    .think-step{ font-size:12px; padding:8px 0; gap:10px; }
+    .think-step .dot{ width:15px; height:15px; }
+
+    .result-card{ flex-direction:column; align-items:flex-start; padding:20px 18px; gap:14px; }
+    .result-label{ font-size:10px; margin-bottom:6px; }
+    #predicted-price{ font-size:clamp(26px,8vw,34px); }
+    .result-right{ width:100%; justify-content:space-between; }
+
+    #plotly-chart{ width:100%; max-width:100%; min-width:0; height:280px; padding:4px; margin-top:12px; }
+
+    .explain{ padding:16px; }
+    .explain h4{ font-size:14px; }
+    .explain .sub{ font-size:11.5px; }
+    .explain-grid{ grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; margin-bottom:12px; }
+    .exp-metric{ padding:11px 12px; }
+    .exp-metric .v{ font-size:14.5px; }
+    .exp-narrative{ font-size:12.5px; padding:13px 14px; line-height:1.65; }
+
+    #performance .eyebrow{ display:inline-flex; flex-wrap:wrap; row-gap:6px; }
+    .perf-badge{ flex-basis:100%; margin-top:4px; }
+    .perf-grid{ grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin-top:20px; }
+    .perf-card{ padding:18px 14px; }
+    .perf-card .pc-ticker{ font-size:12px; margin-bottom:12px; }
+    .perf-card .v{ font-size:17px; }
+    .perf-card .pc-row{ gap:14px; }
+
+    .history-list{ max-height:none; }
+    .hist-item{ display:grid; grid-template-columns:minmax(0,1fr) auto; grid-template-areas:"ticker price" "time trend"; row-gap:6px; column-gap:12px; align-items:center; padding:14px 16px; }
+    .hist-left{ display:contents; } .hist-right{ display:contents; }
+    .hist-tick{ grid-area:ticker; justify-self:start; font-size:12px; }
+    .hist-time{ grid-area:time; justify-self:start; font-size:10px; }
+    .hist-price{ grid-area:price; justify-self:end; font-size:14px; }
+    .hist-trend{ grid-area:trend; justify-self:end; font-size:9px; padding:2px 8px; }
+
+    .stack-strip{ padding:30px var(--mobile-pad); gap:8px; }
+    .stack-chip{ font-size:11px; padding:7px 12px; }
+
+    .footer-inner{ padding:44px var(--mobile-pad) 22px; gap:32px; }
+    .footer-brand p{ font-size:12.5px; max-width:100%; }
+    .footer-col{ padding-top:20px; border-top:1px solid var(--line-soft); }
+    .footer-col a{ min-height:24px; padding:6px 0; }
+    .footer-col p.developer-name{ margin-bottom:10px; }
+    .footer-col p.stack-line{ margin-bottom:9px; }
+    .footer-bottom{ padding:16px var(--mobile-pad); flex-direction:column; align-items:flex-start; gap:10px; }
+    .footer-note{ font-size:11.5px; }
+    .gh-btn{ font-size:12.5px; }
+
+    .mini-card-float{ animation:none; }
+    .card-slot{ position:static !important; }
+    .stack-chip:hover{ transform:none; }
+    .pnode.lit .ic{ box-shadow:0 0 14px rgba(182,243,107,0.11); }
+
+    a, button, select{ -webkit-tap-highlight-color:transparent; }
+  }
+
+  @media (max-width:420px){
+    h1.headline, h1.headline .grad{ font-size:clamp(26px,9vw,32px); }
+    .hero-sub{ font-size:13.5px; }
+    .hero-stats .num{ font-size:14.5px; }
+    .hero-stats .lbl{ font-size:9px; }
+    #predicted-price{ font-size:24px; }
+    .console-body{ padding:16px 12px; }
+  }
+
+  @media (max-width:360px){
+    .company-grid{ grid-template-columns:1fr; }
+    .explain-grid{ grid-template-columns:1fr; }
+    .perf-grid{ grid-template-columns:1fr; }
+  }
+
+  @media (max-width:340px){
+    .hero-actions{ grid-template-columns:1fr; }
+  }
+</style>
+</head>
+<body>
+
+<div class="noise" aria-hidden="true"></div>
+<div id="aurora-bg" aria-hidden="true"><canvas id="aurora-canvas"></canvas></div>
+
+<div class="rail left" aria-hidden="true"><span class="tick">NEXTICK / AI FORECAST SYSTEM</span></div>
+<div class="rail right" aria-hidden="true"><span class="tick">LSTM · TENSORFLOW · FASTAPI</span></div>
+
+<nav>
+  <div class="nav-logo">
+    <svg class="logo-mark" viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <defs>
+        <filter id="logoGlowNav" x="-50%" y="-50%" width="200%" height="200%">
+          <feGaussianBlur stdDeviation="1.1" result="blur"/>
+          <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+        </filter>
+      </defs>
+      <rect width="40" height="40" rx="11" fill="#0D110E" stroke="rgba(255,255,255,0.10)" stroke-width="1"/>
+      <path d="M9 27 16 19 21 23 31 11" stroke="#B6F36B" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round" filter="url(#logoGlowNav)"/>
+      <path d="M24 11H31V18" stroke="#B6F36B" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round" filter="url(#logoGlowNav)"/>
+      <circle cx="9" cy="27" r="1.8" fill="#D4FF9A"/>
+    </svg>
+    NEXTICK
+  </div>
+  <div class="nav-links">
+    <a href="#how">How it works</a>
+    <a href="#tool">Forecast</a>
+    <a href="#performance">Performance</a>
+    <a href="#history">History</a>
+    <a class="nav-cta" id="nav-gh-link" data-link="github" href="https://github.com/Krishgoyal31/NexTick" target="_blank" rel="noopener">
+      <svg viewBox="0 0 16 16"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>
+      GitHub
+    </a>
+  </div>
+  <button class="nav-toggle" id="nav-toggle" aria-label="Open menu" aria-expanded="false">
+    <span></span><span></span><span></span>
+  </button>
+  <div class="mobile-menu" id="mobile-menu">
+    <a href="#how">How it works</a>
+    <a href="#tool">Forecast</a>
+    <a href="#performance">Performance</a>
+    <a href="#history">History</a>
+    <a id="mobile-gh-link" data-link="github" href="#" target="_blank" rel="noopener">GitHub</a>
+  </div>
+</nav>
+
+<main>
+<section class="hero">
+  <canvas id="globe-canvas" aria-hidden="true"></canvas>
+  <div class="scroll-cue" aria-hidden="true">SCROLL<svg viewBox="0 0 24 24"><path d="M12 4v16M5 13l7 7 7-7"/></svg></div>
+
+  <div class="hero-grid">
+    <div class="hero-text">
+      <div class="eyebrow"><span class="p"></span>Model status: ready</div>
+      <h1 class="headline" id="hero-headline">AI Financial Intelligence<br><span class="grad">Model the next market close before the bell.</span></h1>
+      <p class="hero-sub">NEXTICK runs a trained LSTM network over recent NSE OHLCV data through an end-to-end ML inference pipeline to project each instrument's next-session closing price — a model-generated forecast, not a live trading signal.</p>
+      <div class="hero-actions">
+        <a href="#tool" class="btn-primary magnetic">Run Forecast ↓</a>
+        <a href="#how" class="btn-ghost magnetic">Explore Model</a>
+      </div>
+      <div class="hero-stats">
+        <div><div class="num c1">4</div><div class="lbl"><span class="lbl-full">Tickers covered</span><span class="lbl-short">Tickers</span></div></div>
+        <div><div class="num c2">LSTM</div><div class="lbl"><span class="lbl-full">Model architecture</span><span class="lbl-short">Architecture</span></div></div>
+        <div><div class="num c3">30d</div><div class="lbl"><span class="lbl-full">Backtest window</span><span class="lbl-short">Backtest</span></div></div>
+      </div>
+    </div>
+
+    <div class="hero-visual">
+      <div class="hero-cards-wrap" id="hero-cards"></div>
+      <div class="intel-panel glass" id="intel-panel">
+        <div class="intel-head">
+          <span class="intel-title">Market Intelligence</span>
+          <span class="intel-live" id="intel-live-tag"><span class="d"></span>Demo</span>
+        </div>
+        <div id="intel-items"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="market-strip">
+  <div class="marquee" id="marquee"></div>
+</div>
+
+<section class="section-wrap reveal" id="how">
+  <div class="section-head">
+    <div class="eyebrow">Pipeline</div>
+    <h2>From raw price data to a next-day forecast</h2>
+    <p>Every prediction runs through the same stages, live, on request. Scroll into view to watch it trace through.</p>
+  </div>
+
+  <div class="pipeline" id="pipeline">
+    <div class="pnode" data-i="0"><div class="ic"><svg viewBox="0 0 24 24"><path d="M4 4h16v16H4z"/><path d="M4 9h16M9 4v16"/></svg></div><div class="pnode-content"><b>Yahoo Finance</b><span>OHLCV fetch</span></div></div>
+    <div class="pconnect"></div>
+    <div class="pnode" data-i="1"><div class="ic"><svg viewBox="0 0 24 24"><path d="M3 12h4l3-9 4 18 3-9h4"/></svg></div><div class="pnode-content"><b>Preprocessing</b><span>clean &amp; window</span></div></div>
+    <div class="pconnect"></div>
+    <div class="pnode" data-i="2"><div class="ic"><svg viewBox="0 0 24 24"><path d="M12 2v20M2 12h20"/><circle cx="12" cy="12" r="9"/></svg></div><div class="pnode-content"><b>Scaling</b><span>MinMax / scikit</span></div></div>
+    <div class="pconnect"></div>
+    <div class="pnode" data-i="3"><div class="ic"><svg viewBox="0 0 24 24"><circle cx="6" cy="6" r="2.4"/><circle cx="6" cy="18" r="2.4"/><circle cx="18" cy="12" r="2.4"/><path d="M8.2 6h6L18 10M8.2 18h6L18 14"/></svg></div><div class="pnode-content"><b>LSTM</b><span>sequence model</span></div></div>
+    <div class="pconnect"></div>
+    <div class="pnode" data-i="4"><div class="ic"><svg viewBox="0 0 24 24"><path d="M4 4h4v16H4zM10 10h4v10h-4zM16 6h4v14h-4z"/></svg></div><div class="pnode-content"><b>Dense Layer</b><span>regression head</span></div></div>
+    <div class="pconnect"></div>
+    <div class="pnode" data-i="5"><div class="ic"><svg viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg></div><div class="pnode-content"><b>Prediction</b><span>next close</span></div></div>
+    <div class="pconnect"></div>
+    <div class="pnode" data-i="6"><div class="ic"><svg viewBox="0 0 24 24"><path d="M4 20V10M12 20V4M20 20v-7"/></svg></div><div class="pnode-content"><b>Visualization</b><span>Plotly render</span></div></div>
+  </div>
+
+  <div class="steps" style="margin-top:20px;">
+    <div class="step s1 glass"><div class="idx"><span class="dotmark"></span>01 / FETCH</div><h3>Pull recent OHLCV history</h3><p>The latest trading data for the selected NSE ticker is retrieved as the model's input window.</p></div>
+    <div class="step s2 glass"><div class="idx"><span class="dotmark"></span>02 / TRANSFORM</div><h3>Engineer &amp; scale features</h3><p>Price and volume series are transformed into model-ready features and normalized with a fitted scaler.</p></div>
+    <div class="step s3 glass"><div class="idx"><span class="dotmark"></span>03 / INFER</div><h3>Run the LSTM model</h3><p>The trained network projects the next session's close, served live through a FastAPI endpoint.</p></div>
+  </div>
+</section>
+
+<section id="tool">
+  <div class="section-wrap reveal">
+    <div class="section-head" style="margin-bottom:34px;">
+      <div class="eyebrow">Live tool</div>
+      <h2>Run a forecast</h2>
+      <p>Pick a ticker your model was trained on and request a live next-day close prediction.</p>
+    </div>
+
+    <div class="console glass">
+      <div class="console-bar">
+        <span class="title">nextick@forecast — instrument select</span>
+        <div class="lights"><span></span><span></span><span></span></div>
+      </div>
+      <div class="console-body">
+        <div class="field-label">Select instrument</div>
+        <div class="input-group">
+          <select id="ticker-input" aria-label="Select NSE ticker">
+            <option value="RELIANCE.NS">Reliance Industries — RELIANCE.NS</option>
+            <option value="TCS.NS">Tata Consultancy Services — TCS.NS</option>
+            <option value="HDFCBANK.NS">HDFC Bank — HDFCBANK.NS</option>
+            <option value="INFY.NS">Infosys — INFY.NS</option>
+          </select>
+          <button id="predict-btn" class="magnetic">Run forecast</button>
+        </div>
+
+        <div class="company-grid" id="company-info" style="margin-top:18px;"></div>
+        <div class="co-note" id="co-note">Sector / exchange / industry are static reference facts for these four names. Live fundamentals (market cap, P/E, 52-week range) aren't returned by this API — wire a market-data endpoint to populate them.</div>
+
+        <div id="output-panel" style="margin-top:8px;">
+          <div class="thinking hidden" id="thinking" role="status" aria-live="polite" aria-busy="true">
+            <div class="think-step" data-step="0" data-state="MARKET_DATA_FETCH"><span class="dot"></span>Fetching recent market data</div>
+            <div class="think-step" data-step="1" data-state="DATA_VALIDATION"><span class="dot"></span>Validating OHLCV history</div>
+            <div class="think-step" data-step="2" data-state="PREPROCESSING"><span class="dot"></span>Preparing OHLCV sequences</div>
+            <div class="think-step" data-step="3" data-state="FEATURE_SCALING"><span class="dot"></span>Applying fitted feature scaler</div>
+            <div class="think-step" data-step="4" data-state="MODEL_LOADING"><span class="dot"></span>Loading LSTM weights</div>
+            <div class="think-step" data-step="5" data-state="MODEL_INFERENCE"><span class="dot"></span>Running LSTM inference</div>
+            <div class="think-step" data-step="6" data-state="SIGNAL_ANALYSIS"><span class="dot"></span>Computing forecast signal</div>
+            <div class="think-step" data-step="7" data-state="VISUALIZATION"><span class="dot"></span>Preparing visualization</div>
+          </div>
+
+          <div class="result-card glass hidden" id="result-container" aria-live="polite">
+            <div>
+              <p class="result-label">Next-session forecast</p>
+              <h2 id="predicted-price"><span class="cur">₹</span> --</h2>
+            </div>
+            <div class="result-right">
+              <span class="pill" id="result-trend-pill">--</span>
+              <span id="display-ticker">---</span>
+            </div>
+          </div>
+
+          <div class="result-meta" id="result-meta" style="display:none;">
+            <div class="rm-item"><span class="rm-k">Model</span><span class="rm-v" id="rm-model">LSTM</span></div>
+            <div class="rm-item"><span class="rm-k">Input window</span><span class="rm-v" id="rm-window">60 sessions</span></div>
+            <div class="rm-item"><span class="rm-k">Inference</span><span class="rm-v" id="rm-inference">Completed</span></div>
+            <div class="rm-item"><span class="rm-k">Data state</span><span class="rm-v" id="rm-data-state">Demo</span></div>
+          </div>
+
+          <div id="plotly-chart" class="hidden"></div>
+
+          <div class="explain glass hidden" id="explain-panel">
+            <h4>Signal Intelligence</h4>
+            <span class="ai-label">Model interpretation</span>
+            <p class="sub">Computed directly from the actual price series returned for this ticker — not a static template. Not financial advice.</p>
+            <div class="explain-grid signal-grid" id="signal-grid"></div>
+            <div class="explain-grid" id="explain-grid" style="margin-top:2px;"></div>
+            <div class="exp-narrative" id="explain-narrative"></div>
+          </div>
+
+          <div class="error-msg hidden" id="error-msg" role="alert" aria-live="assertive"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section-wrap reveal" id="performance">
+  <div class="section-head">
+    <div class="eyebrow">Model performance <span class="perf-badge">FROM THE EVALUATION RUN</span></div>
+    <h2>Test-set evaluation — all four tickers</h2>
+    <p>Computed by inverse-scaling each model's test-set predictions back to price terms and comparing against actual closes — the same MAE/RMSE calculation from your evaluate.py run.</p>
+  </div>
+  <div class="perf-grid" id="perf-grid"></div>
+  <p class="co-note" style="margin-top:18px;">RMSE and MAE are in rupees (₹) — lower is better. These numbers come straight from the evaluate.py output for RELIANCE.NS, TCS.NS, HDFCBANK.NS, and INFY.NS.</p>
+</section>
+
+<section class="section-wrap reveal" id="history">
+  <div class="section-head">
+    <div class="eyebrow">Session log</div>
+    <h2>Prediction history</h2>
+    <p>Every forecast you run in this browser is logged here in real time — this is your actual usage, stored locally, not sample data.</p>
+  </div>
+  <div id="history-container"></div>
+</section>
+
+<div class="stack-strip reveal">
+  <div class="stack-chip glass"><span class="sw"></span>LSTM neural network</div>
+  <div class="stack-chip glass"><span class="sw"></span>TensorFlow / Keras</div>
+  <div class="stack-chip glass"><span class="sw"></span>FastAPI backend</div>
+  <div class="stack-chip glass"><span class="sw"></span>Plotly.js charts</div>
+  <div class="stack-chip glass"><span class="sw"></span>scikit-learn scaling</div>
+</div>
+
+</main>
+
+<footer>
+  <div class="footer-inner">
+    <div class="footer-brand">
+      <div class="nav-logo">
+        <svg class="logo-mark" viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <defs>
+            <filter id="logoGlowFooter" x="-50%" y="-50%" width="200%" height="200%">
+              <feGaussianBlur stdDeviation="1.1" result="blur"/>
+              <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+            </filter>
+          </defs>
+          <rect width="40" height="40" rx="11" fill="#0D110E" stroke="rgba(255,255,255,0.10)" stroke-width="1"/>
+          <path d="M9 27 16 19 21 23 31 11" stroke="#B6F36B" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round" filter="url(#logoGlowFooter)"/>
+          <path d="M24 11H31V18" stroke="#B6F36B" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round" filter="url(#logoGlowFooter)"/>
+          <circle cx="9" cy="27" r="1.8" fill="#D4FF9A"/>
+        </svg>
+        NEXTICK
+      </div>
+      <p>An end-to-end LSTM forecasting pipeline for NSE equities — from raw OHLCV data to a model-generated, explainable prediction, served through FastAPI.</p>
+    </div>
+    <div class="footer-col">
+      <h5>Developer</h5>
+      <p class="developer-name">Krish Goyal</p>
+      <a id="footer-linkedin-link" data-link="linkedin" href="https://www.linkedin.com/in/goyal-krish31/" target="_blank" rel="noopener">LinkedIn</a>
+      <a id="footer-github-link" data-link="github" href="https://github.com/Krishgoyal31" target="_blank" rel="noopener">GitHub</a>
+      <a id="footer-email-link" data-link="email" href="mailto:krishgoyal3101@gmail.com">Email</a>
+    </div>
+    <div class="footer-col">
+      <h5>Tech stack</h5>
+      <p class="stack-line">LSTM · TensorFlow / Keras</p>
+      <p class="stack-line">FastAPI backend</p>
+      <p class="stack-line">Plotly.js · Three.js · GSAP</p>
+    </div>
+  </div>
+  <div class="footer-divider"></div>
+  <div class="footer-bottom">
+    <span class="footer-note">NEXTICK provides model-generated forecasts for research and analytical purposes. Outputs do not constitute financial advice.</span>
+    <a class="gh-btn" id="footer-gh-btn" data-link="github" href="https://github.com/Krishgoyal31/NexTick" target="_blank" rel="noopener">
+      <svg viewBox="0 0 16 16"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>
+      View source on GitHub
+    </a>
+  </div>
+</footer>
+
+<script>
+const API_URL = 'http://127.0.0.1:8000/api/predict';
+
+const COMPANY_INFO = {
+  'RELIANCE.NS': { name:'Reliance Industries Ltd', sector:'Energy / Conglomerate', exchange:'NSE', industry:'Oil, Gas, Retail & Telecom' },
+  'TCS.NS':      { name:'Tata Consultancy Services', sector:'Information Technology', exchange:'NSE', industry:'IT Services & Consulting' },
+  'HDFCBANK.NS': { name:'HDFC Bank Ltd', sector:'Financials', exchange:'NSE', industry:'Private Sector Banking' },
+  'INFY.NS':     { name:'Infosys Ltd', sector:'Information Technology', exchange:'NSE', industry:'IT Services & Consulting' },
+};
+
+const PERF_METRICS = {
+  'RELIANCE.NS': { rmse:34.76, mae:27.00 },
+  'TCS.NS':      { rmse:50.94, mae:37.45 },
+  'HDFCBANK.NS': { rmse:13.26, mae:10.48 },
+  'INFY.NS':     { rmse:26.42, mae:18.86 },
+};
+
+(function auroraBG(){
+  const canvas = document.getElementById('aurora-canvas');
+  const ctx = canvas.getContext('2d');
+  let w, h, dpr = Math.min(window.devicePixelRatio || 1, 2);
+  function resize(){ w = canvas.width = innerWidth * dpr; h = canvas.height = innerHeight * dpr; canvas.style.width = innerWidth+'px'; canvas.style.height = innerHeight+'px'; }
+  resize(); addEventListener('resize', resize);
+
+  // Institutional ambient lighting: mostly neutral graphite drift, one faint lime source
+  const blobs = [
+    { x:0.15, y:0.18, r:0.34, c:'138,146,140', vx:0.00004, vy:0.00003 },  /* neutral graphite */
+    { x:0.82, y:0.10, r:0.30, c:'182,243,107', vx:-0.00003, vy:0.00003 }, /* faint lime source */
+    { x:0.92, y:0.55, r:0.28, c:'109,117,111', vx:-0.00003, vy:-0.00004 }, /* neutral */
+    { x:0.10, y:0.75, r:0.30, c:'232,184,92',  vx:0.00003, vy:-0.00003 },  /* faint amber */
+  ];
+  let t = 0;
+  function draw(){
+    t++;
+    ctx.clearRect(0,0,w,h);
+    blobs.forEach(b=>{
+      b.x += b.vx * 16; b.y += b.vy * 16;
+      if (b.x < -0.1 || b.x > 1.1) b.vx *= -1;
+      if (b.y < -0.1 || b.y > 1.1) b.vy *= -1;
+      const cx = b.x * w, cy = b.y * h, r = b.r * Math.max(w,h);
+      const g = ctx.createRadialGradient(cx,cy,0,cx,cy,r);
+      const isLime = b.c === '182,243,107';
+      g.addColorStop(0, `rgba(${b.c},${isLime ? 0.055 : 0.05})`);
+      g.addColorStop(1, `rgba(${b.c},0)`);
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(cx,cy,r,0,Math.PI*2); ctx.fill();
+    });
+    requestAnimationFrame(draw);
+  }
+  draw();
+})();
+
+(function mobileNav(){
+  const toggle = document.getElementById('nav-toggle');
+  const menu = document.getElementById('mobile-menu');
+  const navEl = document.querySelector('nav');
+  if (!toggle || !menu) return;
+
+  function syncNavHeight(){
+    if (navEl) document.documentElement.style.setProperty('--mobile-nav-height', navEl.offsetHeight + 'px');
+  }
+  syncNavHeight();
+  window.addEventListener('resize', syncNavHeight);
+
+  function closeMenu(){
+    menu.classList.remove('open');
+    toggle.classList.remove('open');
+    toggle.setAttribute('aria-expanded', 'false');
+    document.body.classList.remove('menu-open');
+  }
+  function toggleMenu(){
+    syncNavHeight();
+    const isOpen = menu.classList.toggle('open');
+    toggle.classList.toggle('open', isOpen);
+    toggle.setAttribute('aria-expanded', String(isOpen));
+    document.body.classList.toggle('menu-open', isOpen);
+  }
+
+  toggle.addEventListener('click', (e)=>{ e.stopPropagation(); toggleMenu(); });
+  menu.querySelectorAll('a').forEach(a=> a.addEventListener('click', closeMenu));
+  document.addEventListener('click', (e)=>{
+    if (menu.classList.contains('open') && !menu.contains(e.target) && !toggle.contains(e.target)) closeMenu();
+  });
+  document.addEventListener('keydown', (e)=>{
+    if (e.key === 'Escape' && menu.classList.contains('open')) closeMenu();
+  });
+  window.addEventListener('resize', ()=>{ if (innerWidth > 760) closeMenu(); });
+})();
+
+(function magneticFX(){
+  const isTouch = window.matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
+  document.querySelectorAll('.magnetic').forEach(el=>{
+    if (!isTouch){
+      el.addEventListener('pointermove', e=>{
+        const r = el.getBoundingClientRect();
+        const mx = e.clientX - r.left - r.width/2, my = e.clientY - r.top - r.height/2;
+        el.style.transform = `translate(${mx*0.18}px, ${my*0.28}px)`;
+      });
+      el.addEventListener('pointerleave', ()=>{ el.style.transform = ''; });
+    }
+    el.addEventListener('click', function(e){
+      const r = this.getBoundingClientRect();
+      const ripple = document.createElement('span');
+      ripple.className = 'ripple';
+      ripple.style.left = (e.clientX - r.left) + 'px';
+      ripple.style.top = (e.clientY - r.top) + 'px';
+      ripple.style.width = ripple.style.height = Math.max(r.width, r.height) + 'px';
+      this.appendChild(ripple);
+      setTimeout(()=>ripple.remove(), 650);
+    });
+  });
+})();
+
+const Globe = (function(){
+  const canvas = document.getElementById('globe-canvas');
+  let renderer, scene, camera, globeMesh, dotsGroup, beam, brain;
+  const clock = new THREE.Clock();
+
+  function latLonToVec3(lat, lon, r){
+    const phi = (90 - lat) * (Math.PI/180);
+    const theta = (lon + 180) * (Math.PI/180);
+    return new THREE.Vector3(
+      -r * Math.sin(phi) * Math.cos(theta),
+       r * Math.cos(phi),
+       r * Math.sin(phi) * Math.sin(theta)
+    );
+  }
+
+  const NODES = [
+    { lat:19.07, lon:72.87, label:'Mumbai' },
+    { lat:40.71, lon:-74.00, label:'New York' },
+    { lat:51.50, lon:-0.12, label:'London' },
+    { lat:35.68, lon:139.69, label:'Tokyo' },
+    { lat:1.35, lon:103.82, label:'Singapore' },
+  ];
+  let indiaVec = null;
+
+  function init(){
+    if (!canvas) return;
+    const isMobile = innerWidth <= 640;
+    const w = canvas.clientWidth || 600, h = canvas.clientHeight || 600;
+    renderer = new THREE.WebGLRenderer({ canvas, alpha:true, antialias:!isMobile });
+    renderer.setPixelRatio(Math.min(devicePixelRatio, isMobile ? 1.5 : 2));
+    renderer.setSize(w, h, false);
+
+    scene = new THREE.Scene();
+    camera = new THREE.PerspectiveCamera(45, w/h, 0.1, 100);
+    camera.position.set(0, 0, 6.2);
+
+    const R = 2.1;
+    // Institutional intelligence network — mostly neutral graphite wireframe
+    globeMesh = new THREE.Mesh(
+      new THREE.SphereGeometry(R, isMobile ? 18 : 28, isMobile ? 14 : 20),
+      new THREE.MeshBasicMaterial({ color:0x5C645E, wireframe:true, transparent:true, opacity: isMobile ? 0.14 : 0.19 })
+    );
+    scene.add(globeMesh);
+
+    // Extremely subtle lime glow shell — ambient, not a bright halo
+    const glow = new THREE.Mesh(new THREE.SphereGeometry(R*1.015, isMobile ? 16 : 24, isMobile ? 12 : 18), new THREE.MeshBasicMaterial({ color:0xB6F36B, wireframe:true, transparent:true, opacity:0.035 }));
+    scene.add(glow);
+
+    dotsGroup = new THREE.Group();
+    NODES.forEach(n=>{
+      const v = latLonToVec3(n.lat, n.lon, R);
+      // Only the origin node (Mumbai) carries the lime intelligence signal; others are muted network points
+      const dotColor = n.label === 'Mumbai' ? 0xB6F36B : 0x6E766F;
+      const dot = new THREE.Mesh(new THREE.SphereGeometry(0.045, 10, 10), new THREE.MeshBasicMaterial({ color:dotColor }));
+      dot.position.copy(v);
+      dotsGroup.add(dot);
+      if (n.label === 'Mumbai') indiaVec = v.clone();
+    });
+    scene.add(dotsGroup);
+
+    // arcs from Mumbai to other exchange nodes — subdued, low-opacity signal lines
+    NODES.filter(n=>n.label!=='Mumbai').forEach(n=>{
+      const start = indiaVec.clone();
+      const end = latLonToVec3(n.lat, n.lon, R);
+      const mid = start.clone().add(end).multiplyScalar(0.5).normalize().multiplyScalar(R*1.35);
+      const curve = new THREE.QuadraticBezierCurve3(start, mid, end);
+      const pts = curve.getPoints(40);
+      const geo = new THREE.BufferGeometry().setFromPoints(pts);
+      const mat = new THREE.LineBasicMaterial({ color:0xB6F36B, transparent:true, opacity:0.14 });
+      scene.add(new THREE.Line(geo, mat));
+    });
+
+    // AI intelligence core — restrained lime wireframe, low opacity
+    brain = new THREE.Mesh(
+      new THREE.IcosahedronGeometry(0.34, 1),
+      new THREE.MeshBasicMaterial({ color:0xB6F36B, wireframe:true, transparent:true, opacity:0.4 })
+    );
+    brain.position.set(R*1.9, R*0.7, 0.4);
+    scene.add(brain);
+
+    // beam (hidden until a forecast runs)
+    const beamGeo = new THREE.BufferGeometry().setFromPoints([indiaVec.clone(), brain.position.clone()]);
+    const beamMat = new THREE.LineBasicMaterial({ color:0xffffff, transparent:true, opacity:0 });
+    beam = new THREE.Line(beamGeo, beamMat);
+    scene.add(beam);
+
+    animate();
+    addEventListener('resize', onResize);
+  }
+
+  function onResize(){
+    if (!renderer) return;
+    const w = canvas.clientWidth || 600, h = canvas.clientHeight || 600;
+    renderer.setSize(w, h, false);
+    camera.aspect = w/h; camera.updateProjectionMatrix();
+  }
+
+  let mouseX = 0;
+  addEventListener('pointermove', e=>{ mouseX = (e.clientX/innerWidth - 0.5); });
+
+  function animate(){
+    requestAnimationFrame(animate);
+    if (!renderer) return;
+    const t = clock.getElapsedTime();
+    globeMesh.rotation.y = t * 0.08 + mouseX * 0.3;
+    dotsGroup.rotation.y = globeMesh.rotation.y;
+    brain.rotation.y = t * 0.6;
+    brain.rotation.x = t * 0.3;
+    renderer.render(scene, camera);
+  }
+
+  function pulseBeam(){
+    if (!beam) return;
+    let start = null;
+    function step(ts){
+      if (!start) start = ts;
+      const p = (ts - start) / 1400;
+      beam.material.opacity = p < 1 ? Math.sin(Math.min(p,1) * Math.PI) * 0.9 : 0;
+      if (p < 1) requestAnimationFrame(step);
+    }
+    requestAnimationFrame(step);
+  }
+
+  return { init, pulseBeam };
+})();
+if (window.THREE) Globe.init();
+
+(function renderHeroCards(){
+  const HERO_TICKERS = [
+    { ticker:'RELIANCE.NS', price:2981.40, gain:1.24, trend:'bull' },
+    { ticker:'TCS.NS',       price:3842.15, gain:0.62, trend:'bull' },
+  ];
+  const wrap = document.getElementById('hero-cards');
+
+  function cardHTML(t, slotClass){
+    const up = t.gain >= 0;
+    let bars = '';
+    for (let b=0; b<10; b++){
+      const h = 6 + Math.random() * 16;
+      const barUp = Math.random() > 0.42;
+      bars += `<div class="bar" style="height:${h}px;background:${barUp ? 'var(--up)' : 'var(--down)'}"></div>`;
+    }
+    return `
+      <div class="card-slot ${slotClass}">
+        <div class="mini-card mini-card-float glass">
+          <div class="mc-top">
+            <span class="tag">SAMPLE OUTPUT</span>
+            <span class="live"><span class="d"></span>LIVE MODEL</span>
+          </div>
+          <div class="mc-ticker">${t.ticker}</div>
+          <div class="mc-price-row">
+            <h3 class="mc-price">₹ ${t.price.toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2})}</h3>
+            <span class="mc-gain ${up?'up':'down'}">${up?'▲':'▼'} ${Math.abs(t.gain).toFixed(2)}%</span>
+          </div>
+          <div class="mc-delta">next-session projection · illustrative</div>
+          <div class="mc-bars">${bars}</div>
+          <div class="mc-foot">
+            <span class="pill ${t.trend==='bull'?'bull':'bear'}">${t.trend==='bull'?'BULLISH':'BEARISH'}</span>
+            <span class="mc-chip">LSTM · Keras</span>
+          </div>
+        </div>
+      </div>`;
+  }
+
+  wrap.innerHTML = cardHTML(HERO_TICKERS[0], 'slot-a') + cardHTML(HERO_TICKERS[1], 'slot-b');
+
+  const intelItems = document.getElementById('intel-items');
+  if (intelItems){
+    intelItems.innerHTML = HERO_TICKERS.map((t, idx)=>{
+      const up = t.gain >= 0;
+      let bars = '';
+      for (let b=0; b<14; b++){
+        const h = 5 + Math.random() * 13;
+        const barUp = Math.random() > 0.42;
+        bars += `<div class="bar" style="height:${h}px;background:${barUp ? 'var(--up)' : 'var(--down)'}"></div>`;
+      }
+      return `
+        <div class="intel-item${idx>0 ? ' intel-divider' : ''}">
+          <div class="intel-row1">
+            <span class="intel-ticker">${t.ticker}</span>
+            <span class="intel-price">₹${t.price.toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2})}</span>
+          </div>
+          <div class="intel-row2">
+            <span class="mc-gain ${up?'up':'down'}">${up?'▲':'▼'} ${Math.abs(t.gain).toFixed(2)}%</span>
+            <div class="intel-bars">${bars}</div>
+          </div>
+          <div class="intel-row3">
+            <span class="pill ${t.trend==='bull'?'bull':'bear'}">${t.trend==='bull'?'BULLISH':'BEARISH'}</span>
+            <span class="mc-chip">LSTM · Keras</span>
+          </div>
+        </div>`;
+    }).join('');
+  }
+})();
+
+(function marketStrip(){
+  const base = [
+    { name:'NIFTY 50', val:24812.35 }, { name:'SENSEX', val:81563.20 },
+    { name:'BANKNIFTY', val:52210.80 }, { name:'NASDAQ', val:19845.10 },
+    { name:'BTC/USD', val:64230.00 }, { name:'GOLD', val:71450.00 },
+    { name:'USD/INR', val:86.12 },
+  ];
+  const state = base.map(b=>({ ...b, delta:0 }));
+  const marquee = document.getElementById('marquee');
+
+  function render(){
+    const chips = state.map(s=>{
+      const up = s.delta >= 0;
+      return `<div class="mchip"><span class="mname">${s.name}</span><span class="mval">${s.val.toLocaleString('en-IN',{maximumFractionDigits:2})}</span><span class="mdelta ${up?'up':'down'}">${up?'▲':'▼'} ${Math.abs(s.delta).toFixed(2)}%</span></div>`;
+    }).join('');
+    marquee.innerHTML = chips + chips; // duplicate for seamless loop
+  }
+  render();
+
+  setInterval(()=>{
+    state.forEach(s=>{
+      const change = (Math.random()-0.5) * (s.val * 0.002);
+      s.val += change;
+      s.delta = (change / s.val) * 100;
+    });
+    render();
+  }, 2800);
+})();
+
+if (window.gsap && window.ScrollTrigger){
+  gsap.registerPlugin(ScrollTrigger);
+
+  gsap.from('#hero-headline', { opacity:0, y:30, duration:1, ease:'power3.out', delay:0.1 });
+  gsap.from('.hero-sub', { opacity:0, y:20, duration:0.9, ease:'power3.out', delay:0.3 });
+  gsap.from('.hero-actions', { opacity:0, y:20, duration:0.9, ease:'power3.out', delay:0.45 });
+  gsap.from('.hero-stats', { opacity:0, y:20, duration:0.9, ease:'power3.out', delay:0.6 });
+  gsap.from('.mini-card', { opacity:0, y:26, scale:0.97, duration:0.8, ease:'power3.out', delay:0.35, stagger:0.08 });
+
+  document.querySelectorAll('.reveal').forEach(el=>{
+    gsap.to(el, {
+      opacity:1, y:0, duration:0.9, ease:'power3.out',
+      scrollTrigger:{ trigger:el, start:'top 82%' }
+    });
+  });
+
+  ScrollTrigger.create({
+    trigger: '#pipeline', start:'top 75%',
+    onEnter: ()=>{
+      const nodes = document.querySelectorAll('.pnode');
+      const connects = document.querySelectorAll('.pconnect');
+      nodes.forEach((n,i)=> setTimeout(()=> n.classList.add('lit'), i*220));
+      connects.forEach((c,i)=> setTimeout(()=> c.classList.add('flow'), i*220 + 100));
+    },
+    once:true
+  });
+} else {
+  document.querySelectorAll('.reveal').forEach(el=>{ el.style.opacity=1; el.style.transform='none'; });
+}
+
+function renderCompanyInfo(ticker){
+  const c = COMPANY_INFO[ticker];
+  const wrap = document.getElementById('company-info');
+  if (!c){ wrap.innerHTML = ''; return; }
+  wrap.innerHTML = `
+    <div class="co-field glass"><div class="k">Company</div><div class="v">${c.name}</div></div>
+    <div class="co-field glass"><div class="k">Sector</div><div class="v">${c.sector}</div></div>
+    <div class="co-field glass"><div class="k">Exchange</div><div class="v">${c.exchange}</div></div>
+    <div class="co-field glass"><div class="k">Industry</div><div class="v">${c.industry}</div></div>
+  `;
+}
+const tickerInput = document.getElementById('ticker-input');
+renderCompanyInfo(tickerInput.value);
+tickerInput.addEventListener('change', ()=> renderCompanyInfo(tickerInput.value));
+
+function runThinkingSequence(){
+  return new Promise(resolve=>{
+    const steps = document.querySelectorAll('.think-step');
+    document.getElementById('thinking').classList.remove('hidden');
+    let i = 0;
+    function next(){
+      if (i > 0) steps[i-1].classList.remove('active');
+      if (i > 0) steps[i-1].classList.add('done');
+      if (i >= steps.length){ resolve(); return; }
+      steps[i].classList.add('active');
+      i++;
+      setTimeout(next, 260 + Math.random()*180);
+    }
+    next();
+  });
+}
+
+function computeExplainability(actuals, predicted){
+  const n = actuals.length;
+  const last = actuals[n-1];
+  const first = actuals[0];
+  const momentum = ((last - first) / first) * 100;
+  const returns = [];
+  for (let i=1;i<n;i++) returns.push((actuals[i]-actuals[i-1])/actuals[i-1]);
+  const mean = returns.reduce((a,b)=>a+b,0)/returns.length;
+  const variance = returns.reduce((a,b)=>a+Math.pow(b-mean,2),0)/returns.length;
+  const volatility = Math.sqrt(variance) * 100;
+
+  const ma5 = actuals.slice(-5).reduce((a,b)=>a+b,0) / Math.min(5,n);
+  const ma20 = actuals.slice(-20).reduce((a,b)=>a+b,0) / Math.min(20,n);
+  const trendUp = ma5 > ma20;
+
+  let gains=0, losses=0;
+  returns.slice(-14).forEach(r=>{ if (r>0) gains+=r; else losses-=r; });
+  const rs = losses === 0 ? 100 : gains/losses;
+  const rsi = losses === 0 ? 100 : 100 - (100/(1+rs));
+
+  const expectedGain = ((predicted - last) / last) * 100;
+
+  return { momentum, volatility, ma5, ma20, trendUp, rsi, expectedGain, last };
+}
+
+function renderExplainability(actuals, predicted, ticker){
+  const m = computeExplainability(actuals, predicted);
+  const grid = document.getElementById('explain-grid');
+  grid.innerHTML = `
+    <div class="exp-metric"><div class="k">Momentum (30d)</div><div class="v" style="color:${m.momentum>=0?'var(--up)':'var(--down)'}">${m.momentum.toFixed(2)}%</div></div>
+    <div class="exp-metric"><div class="k">Volatility</div><div class="v">${m.volatility.toFixed(2)}%</div></div>
+    <div class="exp-metric"><div class="k">MA(5)</div><div class="v">₹${m.ma5.toFixed(2)}</div></div>
+    <div class="exp-metric"><div class="k">MA(20)</div><div class="v">₹${m.ma20.toFixed(2)}</div></div>
+    <div class="exp-metric"><div class="k">RSI(14)</div><div class="v">${m.rsi.toFixed(1)}</div></div>
+    <div class="exp-metric"><div class="k">Expected move</div><div class="v" style="color:${m.expectedGain>=0?'var(--accent)':'var(--down)'}">${m.expectedGain>=0?'+':''}${m.expectedGain.toFixed(2)}%</div></div>
+  `;
+  const rsiNote = m.rsi > 70 ? 'in overbought territory' : m.rsi < 30 ? 'in oversold territory' : 'in neutral territory';
+  document.getElementById('explain-narrative').innerHTML =
+    `Over the last 30 sessions, <b>${ticker}</b> shows <b>${m.momentum>=0?'positive':'negative'} momentum</b> (${m.momentum.toFixed(2)}%) with the short moving average ${m.trendUp?'above':'below'} the longer one — a ${m.trendUp?'bullish':'bearish'} crossover signal. Its 14-period RSI of <b>${m.rsi.toFixed(1)}</b> sits ${rsiNote}, and realized volatility is <b>${m.volatility.toFixed(2)}%</b> per session. The model's next-close projection implies a <b>${m.expectedGain>=0?'gain':'decline'} of ${Math.abs(m.expectedGain).toFixed(2)}%</b> from the last observed close. These figures describe the historical series only — the LSTM's internal reasoning isn't directly inspectable, so treat this as a statistical summary, not a claim about the model's true confidence.`;
+  return m;
+}
+
+function renderPlotly(dates, actuals, predictions, ticker){
+  const chartEl = document.getElementById('plotly-chart');
+  chartEl.classList.remove('hidden');
+
+  const isMobile = innerWidth <= 640;
+
+  // Actual values plot — neutral, historical
+  const traceActual = { x:dates, y:actuals, type:'scatter', mode:'lines+markers', name:'Actual',
+    line:{ color:'#AAB2AC', width:2 }, marker:{ size:isMobile ? 3 : 4, color:'#8D978F' }, hovertemplate:'%{x}<br>Actual ₹%{y:,.2f}<extra></extra>' };
+
+  // Predicted values plot — the only lime element on the chart (AI signal)
+  const tracePredicted = { x:dates, y:predictions, type:'scatter', mode:'lines+markers', name:'LSTM Prediction',
+    line:{ color:'#B6F36B', width:isMobile ? 2 : 2.4, dash:'dot' }, marker:{ size:isMobile ? 4 : 5, color:'#B6F36B' },
+    hovertemplate:'%{x}<br>Predicted ₹%{y:,.2f}<extra></extra>',
+    fill:'tonexty', fillcolor:'rgba(182,243,107,0.05)' };
+
+  const layout = {
+    title:{ text:`${ticker} · Actual vs Predicted (Last 30 Sessions)`, font:{ color:'#F4F7F2', size:isMobile ? 11.5 : 14, family:'Inter' } },
+    paper_bgcolor:'rgba(0,0,0,0)', plot_bgcolor:'rgba(0,0,0,0)',
+    font:{ color:'#687169', family:'IBM Plex Mono', size:isMobile ? 9 : 11 },
+    xaxis:{ gridcolor:'rgba(255,255,255,0.045)', tickangle:-45, zeroline:false, showspikes:true, spikemode:'across', spikecolor:'#B6F36B', spikethickness:1, nticks: isMobile ? 5 : undefined },
+    yaxis:{ gridcolor:'rgba(255,255,255,0.045)', zeroline:false, tickprefix:'₹', nticks: isMobile ? 5 : undefined },
+    legend:{ orientation:'h', y:-0.32, x:0.5, xanchor:'center', font:{ size:isMobile ? 9 : 11 } },
+    margin: isMobile ? { l:44, r:10, t:52, b:58 } : { l:55, r:20, t:44, b:80 },
+    hovermode:'x unified',
+  };
+
+  Plotly.newPlot('plotly-chart', [traceActual, tracePredicted], layout, { responsive:true, displayModeBar:false });
+
+  let resizeT;
+  function scheduleResize(){
+    clearTimeout(resizeT);
+    resizeT = setTimeout(()=>{ try{ Plotly.Plots.resize('plotly-chart'); }catch(e){} }, 150);
+  }
+  window.addEventListener('resize', scheduleResize);
+  window.addEventListener('orientationchange', scheduleResize);
+}
+
+function loadHistory(){ try { return JSON.parse(localStorage.getItem('nextick_history') || '[]'); } catch(e){ return []; } }
+function saveHistory(list){ localStorage.setItem('nextick_history', JSON.stringify(list.slice(-25))); }
+function addHistoryEntry(ticker, predicted, trendUp){
+  const list = loadHistory();
+  list.push({ ticker, predicted, ts: Date.now(), trendUp: !!trendUp });
+  saveHistory(list);
+  renderHistory();
+}
+function renderHistory(){
+  const list = loadHistory().slice().reverse();
+  const container = document.getElementById('history-container');
+  if (!list.length){
+    container.innerHTML = `<div class="history-empty">No forecasts run yet in this browser. Run one above — it'll show up here.</div>`;
+    return;
+  }
+  container.innerHTML = `<div class="history-list">${list.map(h=>`
+    <div class="hist-item">
+      <div class="hist-left"><span class="hist-tick">${h.ticker}</span><span class="hist-time">${new Date(h.ts).toLocaleString('en-IN')}</span></div>
+      <div class="hist-right">
+        <div class="hist-price">₹ ${Number(h.predicted).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2})}</div>
+        <span class="pill hist-trend ${h.trendUp ? 'bull' : 'bear'}">${h.trendUp ? 'BULLISH' : 'BEARISH'}</span>
+      </div>
+    </div>`).join('')}</div>`;
+}
+renderHistory();
+
+(function renderPerf(){
+  const grid = document.getElementById('perf-grid');
+  const tickers = Object.keys(PERF_METRICS);
+  grid.innerHTML = tickers.map(t=>{
+    const m = PERF_METRICS[t];
+    return `
+      <div class="perf-card glass">
+        <div class="pc-ticker">${t}</div>
+        <div class="pc-row">
+          <div><div class="v">₹${m.rmse.toFixed(2)}</div><div class="k">RMSE</div></div>
+          <div><div class="v mae">₹${m.mae.toFixed(2)}</div><div class="k">MAE</div></div>
+        </div>
+      </div>`;
+  }).join('');
+})();
+
+const predictBtn = document.getElementById('predict-btn');
+const resultContainer = document.getElementById('result-container');
+const priceDisplay = document.getElementById('predicted-price');
+const tickerDisplay = document.getElementById('display-ticker');
+const trendPill = document.getElementById('result-trend-pill');
+const errorMsg = document.getElementById('error-msg');
+const plotlyChart = document.getElementById('plotly-chart');
+const explainPanel = document.getElementById('explain-panel');
+const outputPanel = document.getElementById('output-panel');
+const thinking = document.getElementById('thinking');
+const companyInfoBlock = document.getElementById('company-info');
+const coNote = document.getElementById('co-note');
+
+tickerInput.addEventListener('change', ()=>{
+  companyInfoBlock.classList.remove('hidden');
+  coNote.classList.remove('hidden');
+});
+
+function renderFriendlyError(error){
+  const msg = (error && error.message) || '';
+  const isOffline = /fetch/i.test(msg) || msg === 'Failed to fetch' || msg === '';
+  const heading = isOffline ? "We couldn't reach the forecast server" : "The forecast couldn't be completed";
+  const body = isOffline
+    ? "NEXTICK's backend isn't responding right now — it may not be running yet, or it's listening on a different address."
+    : (msg || 'The prediction service returned an unexpected error.');
+
+  errorMsg.innerHTML = `
+    <div class="error-icon">
+      <svg viewBox="0 0 24 24"><path d="M12 9v4M12 17h.01M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/></svg>
+    </div>
+    <div class="error-content">
+      <h4>${heading}</h4>
+      <p>${body}</p>
+      <div class="error-tech">Expected at: ${API_URL}</div>
+      <button type="button" class="error-retry" id="error-retry">Try again</button>
+    </div>
+  `;
+  errorMsg.classList.remove('hidden');
+  const retryBtn = document.getElementById('error-retry');
+  if (retryBtn) retryBtn.addEventListener('click', ()=> predictBtn.click());
+}
+
+predictBtn.addEventListener('click', async () => {
+  const ticker = tickerInput.value;
+
+  resultContainer.classList.add('hidden');
+  plotlyChart.classList.add('hidden');
+  explainPanel.classList.add('hidden');
+  errorMsg.classList.add('hidden');
+  document.querySelectorAll('.think-step').forEach(s=>s.classList.remove('active','done'));
+
+  companyInfoBlock.classList.add('hidden');
+  coNote.classList.add('hidden');
+
+  predictBtn.disabled = true;
+  predictBtn.textContent = 'Running...';
+  outputPanel.scrollIntoView({ behavior:'smooth', block:'start' });
+
+  const thinkingDone = runThinkingSequence();
+
+  try {
+    const fetchPromise = fetch(API_URL, {
+      method:'POST',
+      headers:{ 'Content-Type':'application/json' },
+      body: JSON.stringify({ ticker })
+    }).then(async r => { const data = await r.json(); if (!r.ok) throw new Error(data.detail || 'API Error'); return data; });
+
+    const [data] = await Promise.all([fetchPromise, thinkingDone]);
+
+    thinking.classList.add('hidden');
+
+    const lastActual = data.chart_actuals[data.chart_actuals.length - 1];
+    const gain = ((data.predicted_close - lastActual) / lastActual) * 100;
+    const bullish = gain >= 0;
+
+    priceDisplay.innerHTML = `<span class="cur">₹</span> ${Number(data.predicted_close).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2})}`;
+    tickerDisplay.textContent = data.ticker;
+    trendPill.textContent = `${bullish?'▲':'▼'} ${bullish?'BULLISH':'BEARISH'} ${gain>=0?'+':''}${gain.toFixed(2)}%`;
+    trendPill.className = `pill ${bullish?'bull':'bear'}`;
+    resultContainer.classList.remove('hidden');
+
+    renderPlotly(data.chart_dates, data.chart_actuals, data.chart_predictions, data.ticker);
+    renderExplainability(data.chart_actuals, data.predicted_close, data.ticker);
+    explainPanel.classList.remove('hidden');
+
+    addHistoryEntry(data.ticker, data.predicted_close, bullish);
+    Globe.pulseBeam();
+
+    requestAnimationFrame(()=> resultContainer.scrollIntoView({ behavior:'smooth', block:'start' }));
+
+  } catch (error) {
+    thinking.classList.add('hidden');
+    companyInfoBlock.classList.remove('hidden');
+    coNote.classList.remove('hidden');
+    renderFriendlyError(error);
+  } finally {
+    predictBtn.disabled = false;
+    predictBtn.textContent = 'Run forecast';
+  }
+});
+
+(function mobilePipelineTrace(){
+  if (innerWidth > 640) return;
+  if (!('IntersectionObserver' in window)) return;
+  const pipeline = document.getElementById('pipeline');
+  if (!pipeline) return;
+  let fired = false;
+  const io = new IntersectionObserver((entries)=>{
+    entries.forEach(entry=>{
+      if (entry.isIntersecting && !fired){
+        fired = true;
+        const nodes = document.querySelectorAll('.pnode');
+        const connects = document.querySelectorAll('.pconnect');
+        nodes.forEach((n,i)=> setTimeout(()=> n.classList.add('lit'), i*180));
+        connects.forEach((c,i)=> setTimeout(()=> c.classList.add('flow'), i*180 + 90));
+        io.disconnect();
+      }
+    });
+  }, { threshold:0.2 });
+  io.observe(pipeline);
+})();
+</script>
+</body>
+</html>
